@@ -1,0 +1,13 @@
+# .NET
+server/bin/
+server/obj/
+
+# Node
+client/node_modules/
+client/dist/
+
+# Editor/OS
+.vs/
+.vscode/
+*.user
+.DS_Store

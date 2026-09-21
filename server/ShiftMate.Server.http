@@ -1,0 +1,6 @@
+@ShiftMate.Server_HostAddress = http://localhost:5068
+
+GET {{ShiftMate.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
