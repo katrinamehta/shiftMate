@@ -19,7 +19,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.Configure<RestaurantOptions>(
     builder.Configuration.GetSection(RestaurantOptions.SectionName));
 
-builder.Services.AddIdentityCore<IdentityUser>()
+builder.Services.AddIdentityCore<IdentityUser>(options =>
+    {
+        options.User.AllowedUserNameCharacters += " ";
+    })
     .AddEntityFrameworkStores<AppDbContext>();
 
 builder.Services.AddHealthChecks()
@@ -51,5 +54,10 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHealthChecks("/health");
+
+using (var scope = app.Services.CreateScope())
+{
+    await SeedData.SeedAsync(scope.ServiceProvider);
+}
 
 app.Run();

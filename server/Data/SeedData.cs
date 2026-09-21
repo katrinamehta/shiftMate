@@ -5,11 +5,9 @@ using ShiftMate.Server.Models.Enums;
 
 namespace ShiftMate.Server.Data;
 
-// Not invoked anywhere yet. Intended future call site (before app.Run()):
-//   using var scope = app.Services.CreateScope();
-//   await SeedData.SeedAsync(scope.ServiceProvider);
 public static class SeedData
 {
+    private const string AdminName = "John Doe";
     private const string AdminEmail = "manager@shiftmate.com";
     private const string AdminPassword = "Admin123!";
 
@@ -23,7 +21,7 @@ public static class SeedData
         {
             adminUser = new IdentityUser
             {
-                UserName = AdminEmail,
+                UserName = AdminName,
                 Email = AdminEmail,
                 EmailConfirmed = true
             };
@@ -41,7 +39,7 @@ public static class SeedData
         {
             db.Staff.Add(new Staff
             {
-                Name = "Restaurant Manager",
+                Name = AdminName,
                 Role = StaffRole.Manager,
                 PhoneNumber = "555-000-0000",
                 IsActive = true,
