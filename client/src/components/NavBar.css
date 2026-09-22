@@ -1,0 +1,67 @@
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--char);
+  border-bottom: 1px dashed var(--chalk-muted);
+}
+
+.navbar__brand {
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--chalk);
+}
+
+.navbar__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.navbar__name {
+  font-weight: 600;
+  color: var(--chalk);
+}
+
+.navbar__role {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chalk);
+  border: 1px solid var(--flame);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.navbar__signout {
+  font: inherit;
+  font-size: 14px;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--chalk-muted);
+  border-radius: 4px;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar__signout:hover {
+  border-color: var(--flame);
+  color: var(--flame);
+}
+
+@media (max-width: 560px) {
+  .navbar {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .navbar__role {
+    display: none;
+  }
+}

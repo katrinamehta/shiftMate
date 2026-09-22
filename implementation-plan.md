@@ -27,10 +27,11 @@ A staff scheduling system for a single restaurant location, built with a React +
 - [x] Define Admin and Employee roles and restrict admin-only endpoints
 - [x] Implement login, logout, and current-user endpoints
 - [x] Ensure a deactivated employee can't sign in or use an existing session
-- [ ] Build the client's login page and route protection (redirect unauthenticated users, hide Admin-only routes from Employees)
+- [x] Build the client's login page and route protection (redirect unauthenticated users)
 
 ## Phase 4: Staff Management
 
+- [ ] Hide Admin-only routes from Employees on the client (no Admin-only routes exist yet, so this was deferred from Phase 3)
 - [ ] Implement endpoints to list staff (search by name, filter by role), create, edit, and deactivate
 - [ ] Creating a staff member also creates their linked login account
 - [ ] Deactivating a staff member disables their login, unassigns their future shifts, excludes them from assignment options, and preserves their past shift assignments
