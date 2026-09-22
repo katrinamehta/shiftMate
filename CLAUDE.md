@@ -35,15 +35,7 @@ No test project exists yet. When one is added, run a single test with `dotnet te
 
 ### End-to-end tests (`/e2e` — Playwright)
 
-```
-docker compose up -d db-test      # isolated test Postgres (port 5434, db shiftmate_test)
-cd e2e
-npm install
-npx playwright install
-npm test                          # NOT `npx playwright test` directly — see below
-```
-
-`npm test` runs `migrate:test` (applies EF Core migrations to `shiftmate_test`) before invoking Playwright — this order matters because Playwright always starts `webServer`s *before* a `globalSetup` hook would run, so a `globalSetup`-based migration step is too late (the server would crash seeding against unmigrated tables). Playwright's `webServer` config auto-starts the server (Testing config, http://localhost:5169) and client (http://localhost:5174) pointed at `db-test`, using explicit `ConnectionStrings__DefaultConnection`/`Cors__ClientOrigin`/`SeedDemoData` env var overrides rather than an `ASPNETCORE_ENVIRONMENT=Testing` + `appsettings.Testing.json` pair. No test files exist yet — `e2e/tests/` is currently empty.
+Setup commands, the `npm test` vs `npx playwright test` distinction, and the suite's design (global setup, storageState/sessionStorage seeding, rate-limit considerations) are documented in `.claude/agents/e2e-test-writer.md` — check there before writing or running e2e tests.
 
 ### Full stack (Docker Compose)
 
@@ -60,7 +52,7 @@ Runs `db` (Postgres 16), `server` (http://localhost:8080), and `client` (http://
 - **Data model**: `Staff` (name, role, phone, active status) and `Shift` (start/end time, required role, zero-or-one assigned staff member). Shift status (Assigned/Unassigned) is derived, never stored. Business rules to enforce server-side: no overlapping shifts per staff member, staff role must match shift role, shifts can't be created in the past, deactivating staff unassigns future shifts but preserves past ones.
 - **Single-location scope**: scheduling logic assumes one restaurant and one configured timezone (used for schedule dates and past-shift checks) — no multi-tenant/location concerns.
 - **EF Core + Npgsql** against PostgreSQL; `AppDbContext` in `server/Data` is where `DbSet`s will be added as models are introduced.
-- **Rate limiting**: `POST /api/auth/login` is limited (5 req/min) in every environment. A separate global limiter (100 req/min, partitioned per client IP, covering every endpoint) is added only when `builder.Environment.IsProduction()` — Development and the E2E `Testing` setup are intentionally left unthrottled. Both are configured in `Program.cs`.
+- **Rate limiting**: Production-only, configured in `Program.cs` — a per-IP global limiter (100 req/min) plus a stricter limiter on `POST /api/auth/login` (5 req/min). Development and the E2E `Testing` setup are intentionally left unthrottled.
 
 ## Documentation lookups
 

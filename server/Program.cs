@@ -102,9 +102,14 @@ builder.Services.AddRateLimiter(options =>
                 }));
     }
 
+    // The policy is always registered (EnableRateLimiting("login") on the
+    // controller would throw if it weren't), but only actually throttles in
+    // Production — same scoping as the global limiter above, and for the same
+    // reason: local dev and the Playwright E2E suite can fire many login
+    // requests back-to-back and shouldn't be throttled.
     options.AddFixedWindowLimiter("login", opt =>
     {
-        opt.PermitLimit = 5;
+        opt.PermitLimit = builder.Environment.IsProduction() ? 5 : int.MaxValue;
         opt.Window = TimeSpan.FromMinutes(1);
         opt.QueueLimit = 0;
     });

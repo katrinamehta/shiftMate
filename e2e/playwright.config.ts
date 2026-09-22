@@ -6,6 +6,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: 'html',
+  // Logs in once as Admin and once as a dedicated e2e Employee, saving each
+  // session's storageState under .auth/ for specs to reuse — see
+  // global-setup.ts for why (the login endpoint is rate-limited).
+  globalSetup: require.resolve('./global-setup'),
 
   use: {
     baseURL: 'http://localhost:5174',
