@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiRequest } from './client'
 
 export const STAFF_ROLES = ['Server', 'Cook', 'Manager'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
@@ -18,10 +18,9 @@ export interface StaffListFilters {
 }
 
 export function listStaff(filters: StaffListFilters, signal?: AbortSignal): Promise<StaffMember[]> {
-  const params = new URLSearchParams()
   const search = filters.search?.trim()
-  if (search) params.set('search', search)
-  if (filters.role) params.set('role', filters.role)
-  const query = params.toString()
-  return apiFetch<StaffMember[]>(`/api/staff${query ? `?${query}` : ''}`, { signal })
+  return apiRequest<StaffMember[]>('/api/staff', {
+    params: { search: search || undefined, role: filters.role || undefined },
+    signal,
+  })
 }

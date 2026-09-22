@@ -1,4 +1,9 @@
-const API_URL = import.meta.env.VITE_API_URL
+import axios, { type AxiosRequestConfig } from 'axios'
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,
+})
 
 export class ApiError extends Error {
   status: number
@@ -18,35 +23,27 @@ export function userFacingErrorMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
-  try {
-    const data = await response.json()
-    if (typeof data.error === 'string') return data.error
-    if (typeof data.title === 'string') {
-      const errors = data.errors as Record<string, string[]> | undefined
-      const firstFieldError = errors && Object.values(errors)[0]?.[0]
-      return firstFieldError ?? data.title
+function parseErrorMessage(data: unknown, statusText: string): string {
+  if (data && typeof data === 'object') {
+    const body = data as { error?: unknown; title?: unknown; errors?: Record<string, string[]> }
+    if (typeof body.error === 'string') return body.error
+    if (typeof body.title === 'string') {
+      const firstFieldError = body.errors && Object.values(body.errors)[0]?.[0]
+      return firstFieldError ?? body.title
     }
-  } catch {
-    // Response had no JSON body — fall through to the status text.
   }
-  return response.statusText || 'Something went wrong.'
+  return statusText || 'Something went wrong.'
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
-
-  if (!response.ok) {
-    throw new ApiError(response.status, await parseErrorMessage(response))
+export async function apiRequest<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
+  try {
+    const response = await api.request<T>({ url: path, ...config })
+    return (response.data === '' ? undefined : response.data) as T
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response) {
+      const { status, data, statusText } = err.response
+      throw new ApiError(status, parseErrorMessage(data, statusText))
+    }
+    throw err
   }
-
-  const text = await response.text()
-  return (text ? JSON.parse(text) : undefined) as T
 }

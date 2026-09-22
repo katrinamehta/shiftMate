@@ -18,9 +18,10 @@ npm run dev       # start dev server (http://localhost:5173)
 npm run build     # tsc -b && vite build
 npm run lint      # oxlint
 npm run preview   # preview production build
+npm test          # vitest run — component tests (src/**/*.test.tsx, jsdom + React Testing Library)
+npm run test:watch # re-run tests on file changes
+npm run test:ui    # browser dashboard for writing/debugging tests (port 5175; opens with a session token)
 ```
-
-No test runner is configured yet.
 
 ### Server (`/server` — ASP.NET Core Web API, .NET 10)
 
