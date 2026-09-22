@@ -27,7 +27,7 @@ A staff scheduling system for a single restaurant location, built with a React +
 - [x] Define Admin and Employee roles and restrict admin-only endpoints
 - [x] Implement login, logout, and current-user endpoints
 - [x] Ensure a deactivated employee can't sign in or use an existing session
-- [x] Build the client's login page and route protection (redirect unauthenticated users, hide Admin-only routes from Employees)
+- [ ] Build the client's login page and route protection (redirect unauthenticated users, hide Admin-only routes from Employees)
 
 ## Phase 4: Staff Management
 

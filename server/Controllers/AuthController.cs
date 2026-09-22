@@ -28,16 +28,10 @@ public class AuthController(AuthService authService) : ControllerBase
     }
 
     [HttpGet("me")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> Me()
     {
-        // Anonymous + always 200: this runs on every page load (including
-        // /login) to restore session state, so a signed-out visit is the
-        // common case, not an error — a 401 here would show up as a failed
-        // request in the browser's network log on every anonymous visit.
-        // The client still tells "signed out" (200, null body) apart from a
-        // real failure (non-2xx, or the request not completing at all).
         var user = await authService.GetCurrentUserAsync(User);
-        return Ok(user);
+        return user is null ? Unauthorized() : Ok(user);
     }
 }

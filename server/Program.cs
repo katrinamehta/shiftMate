@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ShiftMate.Server.Data;
@@ -11,10 +10,7 @@ const string ClientCorsPolicy = "ClientCorsPolicy";
 
 // Add services to the container.
 
-builder.Services.AddControllers()
-    // Serialize enums (Role, StaffRole, ...) by name instead of ordinal, so
-    // the wire format is a stable string ("Admin") rather than a magic number.
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
