@@ -34,9 +34,16 @@ const createStaffSchema = z.object({
   password: passwordRule,
 })
 
-// When editing, a blank password means "keep the current one".
+// When editing, a blank password means "keep the current one". A refinement on
+// a plain string (rather than a union with z.literal('')) keeps this schema's
+// types identical to createStaffSchema's, so either can back the same form.
 const editStaffSchema = createStaffSchema.extend({
-  password: z.literal('').or(passwordRule),
+  password: z.string().superRefine((value, ctx) => {
+    if (value === '') return
+    for (const issue of passwordRule.safeParse(value).error?.issues ?? []) {
+      ctx.addIssue({ code: 'custom', message: issue.message })
+    }
+  }),
 })
 
 type StaffFormInput = z.input<typeof createStaffSchema>
