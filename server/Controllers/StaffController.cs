@@ -11,6 +11,18 @@ namespace ShiftMate.Server.Controllers;
 [Authorize(Roles = nameof(Role.Admin))]
 public class StaffController(StaffService staffService) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] string? search, [FromQuery] string? role, CancellationToken cancellationToken)
+    {
+        // Bound to HttpContext.RequestAborted, so the query is cancelled when the
+        // client aborts (e.g. the Staff page superseding a search as the user types).
+        var staff = await staffService.ListStaffAsync(search, role, cancellationToken);
+        return staff is null
+            ? BadRequest(new { error = "Role must be one of: Server, Cook, Manager." })
+            : Ok(staff);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateStaffRequest request)
     {

@@ -10,6 +10,14 @@ export class ApiError extends Error {
   }
 }
 
+// Server-side (5xx) and network failures carry no message the user can act on,
+// so they get the caller's friendly fallback. Client errors (4xx) keep the
+// server's message, since it explains what to fix.
+export function userFacingErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.status < 500) return err.message
+  return fallback
+}
+
 async function parseErrorMessage(response: Response): Promise<string> {
   try {
     const data = await response.json()

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using ShiftMate.Server.Data;
 using ShiftMate.Server.Models;
 using ShiftMate.Server.Models.Auth;
@@ -10,6 +11,45 @@ public class StaffService(
     UserManager<IdentityUser> userManager,
     AppDbContext db)
 {
+    // Returns null when roleFilter isn't a valid StaffRole name, so the caller
+    // can reject the request rather than silently ignoring the filter.
+    public async Task<List<StaffResponse>?> ListStaffAsync(
+        string? search, string? roleFilter, CancellationToken cancellationToken = default)
+    {
+        var query = db.Staff.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(roleFilter))
+        {
+            if (!Enum.TryParse<StaffRole>(roleFilter, ignoreCase: true, out var role))
+            {
+                return null;
+            }
+            query = query.Where(s => s.Role == role);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            // Contains translates to a parameterized strpos/LIKE with wildcards
+            // escaped, so user input like "%" or "_" matches literally.
+            var term = search.Trim().ToLower();
+            query = query.Where(s => s.Name.ToLower().Contains(term));
+        }
+
+        return await query
+            .OrderByDescending(s => s.IsActive)
+            .ThenBy(s => s.Name)
+            .Select(s => new StaffResponse
+            {
+                Id = s.Id,
+                Name = s.Name,
+                Email = s.IdentityUser!.Email ?? string.Empty,
+                Role = s.Role.ToString(),
+                PhoneNumber = s.PhoneNumber,
+                IsActive = s.IsActive
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<CreateStaffResult> CreateStaffAsync(CreateStaffRequest request)
     {
         if (await userManager.FindByEmailAsync(request.Email) is not null)
