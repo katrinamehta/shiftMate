@@ -1,5 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as z from 'zod'
 import { useAuth } from '../auth/useAuth'
 import { ApiError } from '../api/client'
 import './LoginPage.css'
@@ -9,6 +12,13 @@ const timeFormatter = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
   second: '2-digit',
 })
+
+const loginSchema = z.object({
+  email: z.email('Enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
+})
+
+type LoginFormValues = z.infer<typeof loginSchema>
 
 function useClock() {
   const [time, setTime] = useState(() => new Date())
@@ -24,25 +34,28 @@ export function LoginPage() {
   const navigate = useNavigate()
   const clock = useClock()
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  })
 
   if (user) {
     return <Navigate to="/" replace />
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    setSubmitting(true)
-    setError(null)
+  async function onSubmit(values: LoginFormValues) {
+    setServerError(null)
     try {
-      await login(email, password)
+      await login(values.email, values.password)
       navigate('/', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
-      setSubmitting(false)
+      setServerError(err instanceof ApiError ? err.message : 'Could not reach the server.')
     }
   }
 
@@ -56,37 +69,35 @@ export function LoginPage() {
           </time>
         </div>
 
-        <form className="login__form" onSubmit={handleSubmit} noValidate>
+        <form className="login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <label className="login__field">
             <span>Email</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="username"
-              required
-            />
+            <input type="email" autoComplete="username" {...register('email')} />
+            {errors.email && (
+              <span className="login__error" role="alert">
+                {errors.email.message}
+              </span>
+            )}
           </label>
 
           <label className="login__field">
             <span>Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
+            <input type="password" autoComplete="current-password" {...register('password')} />
+            {errors.password && (
+              <span className="login__error" role="alert">
+                {errors.password.message}
+              </span>
+            )}
           </label>
 
-          {error && (
+          {serverError && (
             <p className="login__error" role="alert">
-              {error}
+              {serverError}
             </p>
           )}
 
-          <button type="submit" className="login__submit" disabled={submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
+          <button type="submit" className="login__submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>
