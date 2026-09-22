@@ -44,7 +44,11 @@ public class StaffService(
         // Every staff account created here gets the Employee access role — Admin
         // is reserved for the seeded account only. The caller-supplied Role is a
         // job title (Server/Cook/Manager) and must never grant Admin access.
-        await userManager.AddToRoleAsync(user, nameof(Role.Employee));
+        var roleResult = await userManager.AddToRoleAsync(user, nameof(Role.Employee));
+        if (!roleResult.Succeeded)
+        {
+            return CreateStaffResult.Failed(roleResult.Errors.Select(e => e.Description));
+        }
 
         var staff = new Staff
         {

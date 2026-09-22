@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ShiftMate.Server.Data;
 using ShiftMate.Server.Options;
@@ -23,6 +24,9 @@ builder.Services.Configure<RestaurantOptions>(
 builder.Services.AddIdentityCore<IdentityUser>(options =>
     {
         options.User.AllowedUserNameCharacters += " ";
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<IdentityRole>()
     .AddSignInManager()
@@ -41,7 +45,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     // would require Secure, which browsers won't send over HTTP. Lax still works
     // for same-site cross-port fetch/XHR with credentials.
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    // Outside Development there's no plain-HTTP constraint, so require the
+    // cookie be sent only over HTTPS.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
 
@@ -70,6 +78,19 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddProblemDetails();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("login", opt =>
+    {
+        opt.PermitLimit = 5;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueLimit = 0;
+    });
+});
+
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<StaffService>();
 
@@ -94,8 +115,17 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+else
+{
+    // Non-Development returns an opaque problem-details 500 instead of the
+    // developer exception page (which is on by default only in Development).
+    app.UseExceptionHandler();
+    app.UseHsts();
+}
 
 app.UseCors(ClientCorsPolicy);
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -104,8 +134,9 @@ app.MapControllers();
 
 app.MapHealthChecks("/health");
 
-using (var scope = app.Services.CreateScope())
+if (builder.Configuration.GetValue<bool>("SeedDemoData"))
 {
+    using var scope = app.Services.CreateScope();
     await SeedData.SeedAsync(scope.ServiceProvider);
 }
 

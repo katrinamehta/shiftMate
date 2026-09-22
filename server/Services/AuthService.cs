@@ -20,9 +20,10 @@ public class AuthService(
         }
 
         // Check the password without establishing a cookie yet, so we never sign
-        // in a deactivated staff member even momentarily.
+        // in a deactivated staff member even momentarily. lockoutOnFailure tracks
+        // failed attempts here even though sign-in itself happens later below.
         var passwordCheck = await signInManager.CheckPasswordSignInAsync(
-            user, password, lockoutOnFailure: false);
+            user, password, lockoutOnFailure: true);
         if (!passwordCheck.Succeeded)
         {
             return AuthLoginResult.Fail();
