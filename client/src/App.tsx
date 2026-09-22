@@ -1,21 +1,39 @@
-import { useEffect, useState } from 'react'
+import { RouterProvider } from 'react-router-dom'
 import './App.css'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/useAuth'
+import { router } from './router'
+
+function AppShell() {
+  const { status, initError } = useAuth()
+
+  if (status === 'loading') {
+    return (
+      <section id="center">
+        <p>Loading...</p>
+      </section>
+    )
+  }
+
+  if (status === 'error') {
+    return (
+      <section id="center">
+        <p role="alert">{initError ?? 'Could not reach the server.'}</p>
+        <button type="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </section>
+    )
+  }
+
+  return <RouterProvider router={router} />
+}
 
 function App() {
-  const [healthStatus, setHealthStatus] = useState('Checking API health...')
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/health`)
-      .then((res) => res.text())
-      .then((text) => setHealthStatus(`API health: ${text}`))
-      .catch(() => setHealthStatus('API health: unreachable'))
-  }, [])
-
   return (
-    <section id="center">
-      <h1>ShiftMate</h1>
-      <p>{healthStatus}</p>
-    </section>
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
   )
 }
 

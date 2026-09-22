@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ShiftMate.Server.Data;
+using ShiftMate.Server.Models;
 using ShiftMate.Server.Models.Auth;
 
 namespace ShiftMate.Server.Services;
@@ -38,7 +39,7 @@ public class AuthService(
 
         await signInManager.SignInAsync(user, isPersistent: true);
 
-        return AuthLoginResult.Success(await BuildResponseAsync(user, staff.Name));
+        return AuthLoginResult.Success(await BuildResponseAsync(user, staff));
     }
 
     public Task LogoutAsync() => signInManager.SignOutAsync();
@@ -59,17 +60,29 @@ public class AuthService(
             return null;
         }
 
-        return await BuildResponseAsync(user, staff.Name);
+        return await BuildResponseAsync(user, staff);
     }
 
-    private async Task<AuthUserResponse> BuildResponseAsync(IdentityUser user, string staffName)
+    private async Task<AuthUserResponse> BuildResponseAsync(IdentityUser user, Staff staff)
     {
-        var roles = await userManager.GetRolesAsync(user);
+        var roleNames = await userManager.GetRolesAsync(user);
+
+        // Each staff account is assigned exactly one access role (Admin or
+        // Employee) — see StaffService.CreateStaffAsync and SeedData. Parse
+        // rather than default: Role.Admin is enum value 0, so silently
+        // falling back on a missing/invalid role name would grant Admin.
+        if (roleNames.FirstOrDefault() is not { } roleName || !Enum.TryParse<Role>(roleName, out var accessRole))
+        {
+            throw new InvalidOperationException($"Identity user '{user.Id}' has no valid access role assigned.");
+        }
+
         return new AuthUserResponse
         {
+            StaffId = staff.Id,
+            Name = staff.Name,
             Email = user.Email ?? string.Empty,
-            StaffName = staffName,
-            Roles = roles
+            AccessRole = accessRole,
+            JobRole = staff.Role
         };
     }
 }
