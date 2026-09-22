@@ -1,4 +1,4 @@
-namespace ShiftMate.Server.Auth;
+namespace ShiftMate.Server.Models.Auth;
 
 public enum Role
 {

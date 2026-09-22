@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ShiftMate.Server.Auth;
 using ShiftMate.Server.Models;
+using ShiftMate.Server.Models.Auth;
 using ShiftMate.Server.Services;
 
 namespace ShiftMate.Server.Controllers;

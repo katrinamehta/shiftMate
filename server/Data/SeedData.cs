@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using ShiftMate.Server.Auth;
 using ShiftMate.Server.Models;
+using ShiftMate.Server.Models.Auth;
 using ShiftMate.Server.Models.Enums;
 
 namespace ShiftMate.Server.Data;
