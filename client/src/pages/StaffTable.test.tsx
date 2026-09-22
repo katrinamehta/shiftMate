@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { StaffMember, StaffRole } from '../api/staff'
 import { apiUrl, server } from '../test/server'
 import { StaffTable } from './StaffTable'
@@ -50,15 +50,20 @@ interface Props {
 
 function renderTable({ search = '', role = '', refreshKey = 0 }: Props = {}) {
   const user = userEvent.setup()
-  const { rerender } = render(<StaffTable search={search} role={role} refreshKey={refreshKey} />)
+  const onEdit = vi.fn()
+  const { rerender } = render(
+    <StaffTable search={search} role={role} refreshKey={refreshKey} onEdit={onEdit} />,
+  )
   return {
     user,
+    onEdit,
     rerender: (next: Props) =>
       rerender(
         <StaffTable
           search={next.search ?? search}
           role={next.role ?? role}
           refreshKey={next.refreshKey ?? refreshKey}
+          onEdit={onEdit}
         />,
       ),
   }
@@ -97,6 +102,7 @@ describe('StaffTable', () => {
       'Phone',
       'Email',
       'Status',
+      'Actions',
     ])
     const [, jordanRow, samRow] = within(table).getAllByRole('row')
     expect(cellText(jordanRow)).toEqual([
@@ -105,8 +111,9 @@ describe('StaffTable', () => {
       '(416) 555-0101',
       'jordan@example.com',
       'Active',
+      '',
     ])
-    expect(cellText(samRow)).toEqual(['Sam Rivera', 'Cook', '555-0102', 'sam@example.com', 'Inactive'])
+    expect(cellText(samRow)).toEqual(['Sam Rivera', 'Cook', '555-0102', 'sam@example.com', 'Inactive', ''])
   })
 
   it('labels each cell with its column for the stacked mobile layout', async () => {
@@ -120,7 +127,19 @@ describe('StaffTable', () => {
       'Phone',
       'Email',
       'Status',
+      'Actions',
     ])
+  })
+
+  it("calls onEdit with the row's staff member when its edit button is clicked", async () => {
+    handleStaffList(() => HttpResponse.json([jordan, sam]))
+    const { user, onEdit } = renderTable()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Edit Sam Rivera' }))
+
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(sam)
+    expect(screen.getByRole('button', { name: 'Edit Jordan Lee' })).toBeInTheDocument()
   })
 
   it('shows an empty-roster message when there are no staff and no filters', async () => {

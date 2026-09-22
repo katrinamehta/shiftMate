@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import type { StaffMember } from '../api/staff'
 import { apiUrl, server } from '../test/server'
-import { CreateStaffForm } from './CreateStaffForm'
+import { StaffForm } from './StaffForm'
 
 const created: StaffMember = {
   id: 7,
@@ -32,7 +32,7 @@ function renderForm() {
   const onSuccess = vi.fn()
   const onCancel = vi.fn()
   const onPendingChange = vi.fn()
-  render(<CreateStaffForm onSuccess={onSuccess} onCancel={onCancel} onPendingChange={onPendingChange} />)
+  render(<StaffForm onSuccess={onSuccess} onCancel={onCancel} onPendingChange={onPendingChange} />)
   return { user, onSuccess, onCancel, onPendingChange }
 }
 
@@ -46,7 +46,7 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 
 const submitButton = () => screen.getByRole('button', { name: 'Add staff member' })
 
-describe('CreateStaffForm', () => {
+describe('StaffForm (create)', () => {
   it('focuses the name field first', () => {
     renderForm()
 
@@ -201,5 +201,148 @@ describe('CreateStaffForm', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+})
+
+const existing: StaffMember = {
+  id: 3,
+  name: 'Sam Rivera',
+  email: 'sam@example.com',
+  role: 'Cook',
+  phoneNumber: '+14165550102',
+  isActive: true,
+}
+
+// Serves PUT /api/staff/:id and records each id and JSON body the form sent.
+function handleUpdate(respond: () => Response | Promise<Response>) {
+  const requests: { id: string; body: unknown }[] = []
+  server.use(
+    http.put(apiUrl('/api/staff/:id'), async ({ request, params }) => {
+      requests.push({ id: String(params.id), body: await request.json() })
+      return respond()
+    }),
+  )
+  return { requests }
+}
+
+function renderEditForm() {
+  const user = userEvent.setup()
+  const onSuccess = vi.fn()
+  const onCancel = vi.fn()
+  const onPendingChange = vi.fn()
+  render(
+    <StaffForm
+      staff={existing}
+      onSuccess={onSuccess}
+      onCancel={onCancel}
+      onPendingChange={onPendingChange}
+    />,
+  )
+  return { user, onSuccess, onCancel, onPendingChange }
+}
+
+const saveButton = () => screen.getByRole('button', { name: 'Save changes' })
+
+describe('StaffForm (edit)', () => {
+  it("prefills the staff member's details, leaving the password blank", () => {
+    renderEditForm()
+
+    expect(screen.getByLabelText('Full name')).toHaveValue('Sam Rivera')
+    expect(screen.getByLabelText('Role')).toHaveValue('Cook')
+    expect(screen.getByLabelText('Phone')).toHaveValue('(416) 555-0102')
+    expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com')
+    expect(screen.getByLabelText('New password')).toHaveValue('')
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription(
+      expect.stringContaining('Leave blank to keep the current password.'),
+    )
+  })
+
+  it('saves without a password when it is left blank', async () => {
+    const updated = { ...existing, name: 'Sam Rivera-Lee' }
+    const { requests } = handleUpdate(() => HttpResponse.json(updated))
+    const { user, onSuccess } = renderEditForm()
+
+    await user.type(screen.getByLabelText('Full name'), '-Lee')
+    await user.click(saveButton())
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(updated))
+    expect(requests).toEqual([
+      {
+        id: '3',
+        body: {
+          name: 'Sam Rivera-Lee',
+          role: 'Cook',
+          phoneNumber: '(416) 555-0102',
+          email: 'sam@example.com',
+        },
+      },
+    ])
+  })
+
+  it('sends the new password when one is entered', async () => {
+    const { requests } = handleUpdate(() => HttpResponse.json(existing))
+    const { user, onSuccess } = renderEditForm()
+
+    await user.type(screen.getByLabelText('New password'), 'Changed1!')
+    await user.click(saveButton())
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    expect(requests[0].body).toMatchObject({ password: 'Changed1!' })
+  })
+
+  it("rejects a new password that doesn't meet the server's policy", async () => {
+    const { requests } = handleUpdate(() => HttpResponse.json(existing))
+    const { user } = renderEditForm()
+
+    await user.type(screen.getByLabelText('New password'), 'changed1')
+    await user.click(saveButton())
+
+    expect(await screen.findByText('Password needs an uppercase letter')).toBeInTheDocument()
+    expect(requests).toHaveLength(0)
+  })
+
+  it("flags the email field when it belongs to someone else", async () => {
+    handleUpdate(() => HttpResponse.json({ error: 'Email already registered.' }, { status: 409 }))
+    const { user, onSuccess } = renderEditForm()
+
+    await user.clear(screen.getByLabelText('Email'))
+    await user.type(screen.getByLabelText('Email'), 'jordan@example.com')
+    await user.click(saveButton())
+
+    expect(await screen.findByText('A staff member with this email already exists')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveFocus()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('shows a saving state while the request is in flight', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    handleUpdate(async () => {
+      await gate
+      return HttpResponse.json(existing)
+    })
+    const { user, onSuccess, onPendingChange } = renderEditForm()
+
+    await user.click(saveButton())
+
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(onPendingChange.mock.calls).toEqual([[true]])
+
+    release()
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    expect(onPendingChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('shows a generic message for server errors', async () => {
+    handleUpdate(() => HttpResponse.json({ error: 'DbUpdateException' }, { status: 500 }))
+    const { user } = renderEditForm()
+
+    await user.click(saveButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save changes to this staff member. Please try again.",
+    )
   })
 })

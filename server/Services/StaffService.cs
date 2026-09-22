@@ -122,4 +122,80 @@ public class StaffService(
             IsActive = staff.IsActive
         });
     }
+
+    public async Task<UpdateStaffResult> UpdateStaffAsync(int id, UpdateStaffRequest request)
+    {
+        var staff = await db.Staff
+            .Include(s => s.IdentityUser)
+            .SingleOrDefaultAsync(s => s.Id == id);
+        if (staff?.IdentityUser is not { } user)
+        {
+            return UpdateStaffResult.NotFound();
+        }
+
+        var emailOwner = await userManager.FindByEmailAsync(request.Email);
+        if (emailOwner is not null && emailOwner.Id != user.Id)
+        {
+            return UpdateStaffResult.Conflict();
+        }
+
+        if (!Enum.TryParse<StaffRole>(request.Role, ignoreCase: true, out var staffRole))
+        {
+            return UpdateStaffResult.Failed(["Role must be one of: Server, Cook, Manager."]);
+        }
+
+        if (!PhoneNumberNormalizer.TryNormalize(request.PhoneNumber, out var phoneNumber))
+        {
+            return UpdateStaffResult.Failed([PhoneNumberNormalizer.InvalidMessage]);
+        }
+
+        // Same reasoning as create: the Identity changes and the Staff row share
+        // this AppDbContext, so any failure rolls everything back together.
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        // Assigning Email directly (rather than SetEmailAsync) keeps EmailConfirmed
+        // set; UpdateAsync still refreshes NormalizedEmail, which login looks up by.
+        user.Email = request.Email;
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return UpdateStaffResult.Failed(updateResult.Errors.Select(e => e.Description));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Password))
+        {
+            // No token providers are registered, so ResetPasswordAsync isn't
+            // available. AddPasswordAsync runs the password validators, and both
+            // calls rotate the SecurityStamp, so the member's existing sessions
+            // are rejected at the next validation interval.
+            var removeResult = await userManager.RemovePasswordAsync(user);
+            if (!removeResult.Succeeded)
+            {
+                return UpdateStaffResult.Failed(removeResult.Errors.Select(e => e.Description));
+            }
+
+            var addResult = await userManager.AddPasswordAsync(user, request.Password);
+            if (!addResult.Succeeded)
+            {
+                return UpdateStaffResult.Failed(addResult.Errors.Select(e => e.Description));
+            }
+        }
+
+        staff.Name = request.Name;
+        staff.Role = staffRole;
+        staff.PhoneNumber = phoneNumber;
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return UpdateStaffResult.Success(new StaffResponse
+        {
+            Id = staff.Id,
+            Name = staff.Name,
+            Email = user.Email ?? string.Empty,
+            Role = staff.Role.ToString(),
+            PhoneNumber = staff.PhoneNumber,
+            IsActive = staff.IsActive
+        });
+    }
 }

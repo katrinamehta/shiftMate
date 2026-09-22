@@ -37,4 +37,23 @@ public class StaffController(StaffService staffService) : ControllerBase
         }
         return BadRequest(new { errors = result.Errors });
     }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateStaffRequest request)
+    {
+        var result = await staffService.UpdateStaffAsync(id, request);
+        if (result.Succeeded)
+        {
+            return Ok(result.Staff);
+        }
+        if (result.StaffNotFound)
+        {
+            return NotFound(new { error = "Staff member not found." });
+        }
+        if (result.EmailAlreadyRegistered)
+        {
+            return Conflict(new { error = "Email already registered." });
+        }
+        return BadRequest(new { errors = result.Errors });
+    }
 }

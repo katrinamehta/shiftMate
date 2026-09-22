@@ -3,14 +3,24 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { ApiError, userFacingErrorMessage } from '../api/client'
-import { createStaff, STAFF_ROLES, type StaffMember } from '../api/staff'
-import { isValidPhoneNumber } from '../lib/phone'
-import './CreateStaffForm.css'
+import { createStaff, STAFF_ROLES, updateStaff, type StaffMember } from '../api/staff'
+import { formatPhoneNumber, isValidPhoneNumber } from '../lib/phone'
+import './StaffForm.css'
 
 const CREATE_FAILED_MESSAGE = "Couldn't add this staff member. Please try again."
+const UPDATE_FAILED_MESSAGE = "Couldn't save changes to this staff member. Please try again."
 
-// Mirrors the server's CreateStaffRequest annotations and ASP.NET Core Identity's
-// default password policy, so most mistakes are caught before a round trip.
+// Mirrors ASP.NET Core Identity's default password policy.
+const passwordRule = z
+  .string()
+  .min(6, 'Password must be at least 6 characters')
+  .regex(/[a-z]/, 'Password needs a lowercase letter')
+  .regex(/[A-Z]/, 'Password needs an uppercase letter')
+  .regex(/\d/, 'Password needs a digit')
+  .regex(/[^a-zA-Z0-9]/, 'Password needs a symbol')
+
+// Mirrors the server's CreateStaffRequest/UpdateStaffRequest annotations, so most
+// mistakes are caught before a round trip.
 const createStaffSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200, 'Name must be 200 characters or fewer'),
   email: z.email('Enter a valid email address'),
@@ -21,52 +31,68 @@ const createStaffSchema = z.object({
     .max(20, 'Phone number must be 20 characters or fewer')
     .refine(isValidPhoneNumber, 'Enter a 10-digit phone number, e.g. (416) 555-0123'),
   role: z.enum(STAFF_ROLES, 'Choose a role'),
-  password: z
-    .string()
-    .min(6, 'Password must be at least 6 characters')
-    .regex(/[a-z]/, 'Password needs a lowercase letter')
-    .regex(/[A-Z]/, 'Password needs an uppercase letter')
-    .regex(/\d/, 'Password needs a digit')
-    .regex(/[^a-zA-Z0-9]/, 'Password needs a symbol'),
+  password: passwordRule,
 })
 
-type CreateStaffInput = z.input<typeof createStaffSchema>
-type CreateStaffValues = z.output<typeof createStaffSchema>
+// When editing, a blank password means "keep the current one".
+const editStaffSchema = createStaffSchema.extend({
+  password: z.literal('').or(passwordRule),
+})
 
-interface CreateStaffFormProps {
+type StaffFormInput = z.input<typeof createStaffSchema>
+type StaffFormValues = z.output<typeof createStaffSchema>
+
+interface StaffFormProps {
+  // The staff member being edited; omit to create a new one.
+  staff?: StaffMember
   onSuccess: (staff: StaffMember) => void
   onCancel: () => void
-  // Reports when the create request starts and settles, e.g. so a surrounding
+  // Reports when the save request starts and settles, e.g. so a surrounding
   // Modal can stop being dismissible while it's in flight.
   onPendingChange?: (pending: boolean) => void
 }
 
-export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: CreateStaffFormProps) {
+export function StaffForm({ staff, onSuccess, onCancel, onPendingChange }: StaffFormProps) {
   const idPrefix = useId()
   const [formError, setFormError] = useState<string | null>(null)
+  const isEdit = staff !== undefined
 
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<CreateStaffInput, unknown, CreateStaffValues>({
-    resolver: zodResolver(createStaffSchema),
-    // role is left unset so the placeholder option shows until one is chosen.
-    defaultValues: { name: '', email: '', phoneNumber: '', password: '' },
+  } = useForm<StaffFormInput, unknown, StaffFormValues>({
+    resolver: zodResolver(isEdit ? editStaffSchema : createStaffSchema),
+    defaultValues: staff
+      ? {
+          name: staff.name,
+          email: staff.email,
+          phoneNumber: formatPhoneNumber(staff.phoneNumber),
+          role: staff.role,
+          password: '',
+        }
+      : // role is left unset so the placeholder option shows until one is chosen.
+        { name: '', email: '', phoneNumber: '', password: '' },
   })
 
-  async function submit(values: CreateStaffValues) {
+  async function save(values: StaffFormValues): Promise<StaffMember> {
+    if (!staff) return createStaff(values)
+    const { password, ...rest } = values
+    return updateStaff(staff.id, password ? values : rest)
+  }
+
+  async function submit(values: StaffFormValues) {
     setFormError(null)
     onPendingChange?.(true)
     try {
-      onSuccess(await createStaff(values))
+      onSuccess(await save(values))
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError('email', { message: 'A staff member with this email already exists' }, { shouldFocus: true })
         return
       }
-      setFormError(userFacingErrorMessage(err, CREATE_FAILED_MESSAGE))
+      setFormError(userFacingErrorMessage(err, isEdit ? UPDATE_FAILED_MESSAGE : CREATE_FAILED_MESSAGE))
     } finally {
       // Explicit rather than an effect on isSubmitting: onSuccess usually
       // unmounts this form, and an effect wouldn't get to report false.
@@ -74,11 +100,11 @@ export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: Create
     }
   }
 
-  const fieldId = (name: keyof CreateStaffInput) => `${idPrefix}-${name}`
+  const fieldId = (name: keyof StaffFormInput) => `${idPrefix}-${name}`
 
   // Hints and errors sit outside the <label> and are linked with aria-describedby,
   // so they're announced with the field without becoming part of its name.
-  const describe = (name: keyof CreateStaffInput, hasHint = false) => ({
+  const describe = (name: keyof StaffFormInput, hasHint = false) => ({
     id: fieldId(name),
     'aria-invalid': errors[name] ? true : undefined,
     'aria-describedby':
@@ -87,12 +113,20 @@ export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: Create
         .join(' ') || undefined,
   })
 
-  const fieldError = (name: keyof CreateStaffInput) =>
+  const fieldError = (name: keyof StaffFormInput) =>
     errors[name] && (
       <span id={`${fieldId(name)}-error`} className="staff-form__error" role="alert">
         {errors[name].message}
       </span>
     )
+
+  const submitLabel = isEdit
+    ? isSubmitting
+      ? 'Saving…'
+      : 'Save changes'
+    : isSubmitting
+      ? 'Adding…'
+      : 'Add staff member'
 
   return (
     <form className="staff-form" onSubmit={handleSubmit(submit)} noValidate>
@@ -136,7 +170,7 @@ export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: Create
       </div>
 
       <div className="staff-form__field">
-        <label htmlFor={fieldId('password')}>Temporary password</label>
+        <label htmlFor={fieldId('password')}>{isEdit ? 'New password' : 'Temporary password'}</label>
         <input
           type="password"
           autoComplete="new-password"
@@ -145,6 +179,7 @@ export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: Create
         />
         {fieldError('password')}
         <span id={`${fieldId('password')}-hint`} className="staff-form__hint">
+          {isEdit && 'Leave blank to keep the current password. '}
           At least 6 characters, with upper and lowercase letters, a digit and a symbol.
         </span>
       </div>
@@ -160,7 +195,7 @@ export function CreateStaffForm({ onSuccess, onCancel, onPendingChange }: Create
           Cancel
         </button>
         <button type="submit" className="staff-form__submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Adding…' : 'Add staff member'}
+          {submitLabel}
         </button>
       </div>
     </form>

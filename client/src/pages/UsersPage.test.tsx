@@ -105,6 +105,43 @@ describe('UsersPage', () => {
     expect(screen.getByRole('cell', { name: 'Sam Rivera' })).toBeInTheDocument()
   })
 
+  it('opens the add staff dialog when Add staff is clicked', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    const { user } = renderPage()
+    await screen.findByRole('table')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add staff' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Add staff member' })
+    expect(dialog).toHaveAttribute('open')
+    expect(within(dialog).getByLabelText('Full name')).toBeInTheDocument()
+  })
+
+  it('hides the add staff dialog when clicking outside it', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    const { user } = renderPage()
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: 'Add staff' }))
+
+    // Backdrop clicks land on the <dialog> element itself.
+    await user.click(screen.getByRole('dialog'))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the add staff dialog open when clicking inside it', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    const { user } = renderPage()
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: 'Add staff' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add staff member' })
+
+    await user.click(within(dialog).getByLabelText('Full name'))
+
+    expect(screen.getByRole('dialog', { name: 'Add staff member' })).toBeInTheDocument()
+  })
+
   it('adds a staff member through the modal and refreshes the list', async () => {
     let roster = [jordan]
     const { queries } = handleStaffList(() => HttpResponse.json(roster))
@@ -175,6 +212,62 @@ describe('UsersPage', () => {
     await screen.findByRole('table')
 
     await user.click(screen.getByRole('button', { name: 'Add staff' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it("opens the edit dialog prefilled with the row's staff member", async () => {
+    handleStaffList(() => HttpResponse.json([jordan, sam]))
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Edit Jordan Lee' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
+    expect(within(dialog).getByLabelText('Full name')).toHaveValue('Jordan Lee')
+    expect(within(dialog).getByLabelText('Email')).toHaveValue('jordan@example.com')
+    expect(within(dialog).getByLabelText('New password')).toHaveValue('')
+  })
+
+  it('saves an edit through the modal and refreshes the list', async () => {
+    let roster = [jordan]
+    const { queries } = handleStaffList(() => HttpResponse.json(roster))
+    const bodies: unknown[] = []
+    server.use(
+      http.put(apiUrl('/api/staff/1'), async ({ request }) => {
+        bodies.push(await request.json())
+        const updated = { ...jordan, name: 'Jordan Leigh' }
+        roster = [updated]
+        return HttpResponse.json(updated)
+      }),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('cell', { name: 'Jordan Lee' })
+
+    await user.click(screen.getByRole('button', { name: 'Edit Jordan Lee' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
+    const name = within(dialog).getByLabelText('Full name')
+    await user.clear(name)
+    await user.type(name, 'Jordan Leigh')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Jordan Leigh was updated.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByRole('cell', { name: 'Jordan Leigh' })).toBeInTheDocument()
+    expect(bodies).toEqual([
+      { name: 'Jordan Leigh', role: 'Server', phoneNumber: '(416) 555-0101', email: 'jordan@example.com' },
+    ])
+    expect(queries()).toEqual(['', ''])
+  })
+
+  it('closes the edit dialog without saving when cancelled', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Edit Jordan Lee' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

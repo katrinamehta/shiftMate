@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { userFacingErrorMessage } from '../api/client'
 import { listStaff, type StaffMember, type StaffRole } from '../api/staff'
+import { PencilIcon } from '../components/PencilIcon'
 import { formatPhoneNumber } from '../lib/phone'
 import './StaffTable.css'
 
@@ -12,9 +13,10 @@ interface StaffTableProps {
   role: StaffRole | ''
   // Bump to refetch with unchanged filters, e.g. after a staff member is added.
   refreshKey: number
+  onEdit: (member: StaffMember) => void
 }
 
-export function StaffTable({ search, role, refreshKey }: StaffTableProps) {
+export function StaffTable({ search, role, refreshKey, onEdit }: StaffTableProps) {
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped by "Try again" to re-run the fetch effect with unchanged filters.
@@ -79,6 +81,9 @@ export function StaffTable({ search, role, refreshKey }: StaffTableProps) {
             <th scope="col">Phone</th>
             <th scope="col">Email</th>
             <th scope="col">Status</th>
+            <th scope="col">
+              <span className="staff-table__visually-hidden">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -102,6 +107,17 @@ export function StaffTable({ search, role, refreshKey }: StaffTableProps) {
                 >
                   {member.isActive ? 'Active' : 'Inactive'}
                 </span>
+              </td>
+              <td data-label="Actions" className="staff-table__actions">
+                <button
+                  type="button"
+                  className="staff-table__edit"
+                  aria-label={`Edit ${member.name}`}
+                  title="Edit"
+                  onClick={() => onEdit(member)}
+                >
+                  <PencilIcon />
+                </button>
               </td>
             </tr>
           ))}
