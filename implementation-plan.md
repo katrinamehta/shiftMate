@@ -15,18 +15,18 @@ A staff scheduling system for a single restaurant location, built with a React +
 
 ## Phase 2: Database Models and Migrations
 
-- [] Model `Staff` (name, staff role, phone number, active status), linked one-to-one with an Identity user account, which remains the source of truth for email and login credentials
-- [] Model `Shift` as one staffing slot (start time, end time, required role, zero or one assigned staff member) — status is derived as Assigned/Unassigned from whether a staff member is assigned, not stored; multiple staffing needs for the same role and time are separate shift records
-- [] Add a single configured restaurant timezone setting, used for schedule dates and past-shift checks
-- [] Create and apply the initial EF Core migration
-- [] Seed a single Admin account on startup
+- [x] Model `Staff` (name, staff role, phone number, active status), linked one-to-one with an Identity user account, which remains the source of truth for email and login credentials
+- [x] Model `Shift` as one staffing slot (start time, end time, required role, zero or one assigned staff member) — status is derived as Assigned/Unassigned from whether a staff member is assigned, not stored; multiple staffing needs for the same role and time are separate shift records
+- [x] Add a single configured restaurant timezone setting, used for schedule dates and past-shift checks
+- [x] Create and apply the initial EF Core migration
+- [x] Seed a single Admin account on startup
 
 ## Phase 3: Authentication and Role-Based Access
 
-- [ ] Configure ASP.NET Core Identity with database sessions
-- [ ] Define Admin and Employee roles and restrict admin-only endpoints
-- [ ] Implement login, logout, and current-user endpoints
-- [ ] Ensure a deactivated employee can't sign in or use an existing session
+- [x] Configure ASP.NET Core Identity with database sessions
+- [x] Define Admin and Employee roles and restrict admin-only endpoints
+- [x] Implement login, logout, and current-user endpoints
+- [x] Ensure a deactivated employee can't sign in or use an existing session
 - [ ] Build the client's login page and route protection (redirect unauthenticated users, hide Admin-only routes from Employees)
 
 ## Phase 4: Staff Management

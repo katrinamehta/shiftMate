@@ -6,7 +6,7 @@ using ShiftMate.Server.Models;
 namespace ShiftMate.Server.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityUserContext<IdentityUser>(options)
+    : IdentityDbContext<IdentityUser, IdentityRole, string>(options)
 {
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Shift> Shifts => Set<Shift>();
