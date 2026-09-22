@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ShiftMate is a staff scheduling system for a single restaurant location. See `project-scope.md` for the full feature spec and business rules (shift statuses, scheduling rules, roles) and `implementation-plan.md` for the phased build plan and current progress — check it before starting work to know what's already built vs. still planned. `tech-stack.md` lists the chosen stack.
 
-The project is early-stage: Phase 1 (scaffolding) is complete. `server/Controllers` and `server/Data/AppDbContext.cs` are currently empty — no domain models, migrations, auth, or endpoints exist yet.
+The project is past scaffolding: Phases 1–3 (data model, auth, client login) are done and Phase 4 (Staff Management) is underway. See `implementation-plan.md` for exact status before starting work.
 
 ## Commands
 
@@ -44,8 +44,8 @@ Runs `db` (Postgres 16), `server` (http://localhost:8080), and `client` (http://
 ## Architecture
 
 - **Client and server are fully decoupled**: React SPA calls the API over HTTP with credentials (cookie-based auth), configured via CORS in `Program.cs` (`Cors:ClientOrigin`) and `VITE_API_URL` on the client side.
-- **Auth**: ASP.NET Core Identity with cookie-based sessions (not tokens). Each `Staff` record is planned to link one-to-one with an Identity user, which remains the source of truth for email/login credentials — see Phase 2/3 of `implementation-plan.md` before implementing.
-- **Data model** (planned, not yet implemented): `Staff` (name, single role, phone, active status) and `Shift` (start/end time, required role, zero-or-one assigned staff member). Shift status (Assigned/Unassigned) is derived from whether a staff member is assigned — never stored as a field. Business rules to enforce server-side: no assigning a staff member to overlapping shifts, staff role must match shift role, shifts can't be created in the past, deactivating staff unassigns their future shifts but preserves past assignments.
+- **Auth**: ASP.NET Core Identity with cookie-based sessions (not tokens). Each `Staff` record links one-to-one with an Identity user, which remains the source of truth for email/login credentials. Note two separate role concepts: the Identity **Auth Role** (`Admin`/`Employee`, gates access) vs. the **StaffRole** job title (`Server`/`Cook`/`Manager`, descriptive only).
+- **Data model**: `Staff` (name, role, phone, active status) and `Shift` (start/end time, required role, zero-or-one assigned staff member). Shift status (Assigned/Unassigned) is derived, never stored. Business rules to enforce server-side: no overlapping shifts per staff member, staff role must match shift role, shifts can't be created in the past, deactivating staff unassigns future shifts but preserves past ones.
 - **Single-location scope**: scheduling logic assumes one restaurant and one configured timezone (used for schedule dates and past-shift checks) — no multi-tenant/location concerns.
 - **EF Core + Npgsql** against PostgreSQL; `AppDbContext` in `server/Data` is where `DbSet`s will be added as models are introduced.
 

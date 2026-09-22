@@ -16,6 +16,28 @@
   color: var(--chalk);
 }
 
+.navbar__links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-right: auto;
+}
+
+.navbar__link {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--chalk-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.navbar__link:hover,
+.navbar__link.active {
+  color: var(--flame);
+}
+
 .navbar__identity {
   display: flex;
   align-items: center;

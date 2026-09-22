@@ -1,3 +1,4 @@
+import { NavLink } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import './NavBar.css'
 
@@ -11,6 +12,13 @@ export function NavBar() {
   return (
     <header className="navbar">
       <span className="navbar__brand">ShiftMate</span>
+      {user.roles.includes('Admin') && (
+        <nav className="navbar__links">
+          <NavLink to="/users" className="navbar__link">
+            Users
+          </NavLink>
+        </nav>
+      )}
       <div className="navbar__identity">
         <span className="navbar__name">{user.staffName}</span>
         {user.roles[0] && <span className="navbar__role">{user.roles[0]}</span>}
