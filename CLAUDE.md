@@ -35,7 +35,7 @@ No test project exists yet. When one is added, run a single test with `dotnet te
 
 ### End-to-end tests (`/e2e` — Playwright)
 
-Setup commands, the `npm test` vs `npx playwright test` distinction, and the suite's design (global setup, storageState/sessionStorage seeding, rate-limit considerations) are documented in `.claude/agents/e2e-test-writer.md` — check there before writing or running e2e tests.
+Setup commands, the `npm test` vs `npx playwright test` distinction, and the suite's design (global setup, storageState/sessionStorage seeding, rate-limitonsiderations) are documented in `.claude/agents/e2e-test-writer.md` — check there before writing or running e2e tests.
 
 ### Full stack (Docker Compose)
 

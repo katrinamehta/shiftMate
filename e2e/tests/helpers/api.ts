@@ -1,0 +1,84 @@
+import { request, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { AUTH_COOKIE, type AuthUser, type Credentials, type Persona } from './auth'
+
+export const API_URL = 'http://localhost:5169'
+
+export const ENDPOINTS = {
+  login: `${API_URL}/api/auth/login`,
+  logout: `${API_URL}/api/auth/logout`,
+  me: `${API_URL}/api/auth/me`,
+  staff: `${API_URL}/api/staff`,
+} as const
+
+// Partial so request-validation specs can send incomplete bodies.
+export function login(ctx: APIRequestContext, credentials: Partial<Credentials>) {
+  return ctx.post(ENDPOINTS.login, { data: credentials })
+}
+
+// A login that must succeed. Throws rather than using `expect` so global
+// setup can use it too.
+export async function signIn(ctx: APIRequestContext, credentials: Credentials): Promise<AuthUser> {
+  const response = await login(ctx, credentials)
+  if (!response.ok()) {
+    throw new Error(`Could not log in as ${credentials.email}: ${response.status()} ${await response.text()}`)
+  }
+  return (await response.json()) as AuthUser
+}
+
+export function getMe(ctx: APIRequestContext) {
+  return ctx.get(ENDPOINTS.me)
+}
+
+export function createStaff(ctx: APIRequestContext, persona: Persona) {
+  return ctx.post(ENDPOINTS.staff, {
+    data: {
+      email: persona.email,
+      password: persona.password,
+      name: persona.name,
+      phoneNumber: '555-867-5309',
+      role: persona.staffRole,
+    },
+  })
+}
+
+export function setCookieHeader(response: APIResponse) {
+  return response.headers()['set-cookie'] ?? ''
+}
+
+export function setsAuthCookie(response: APIResponse) {
+  return setCookieHeader(response).includes(`${AUTH_COOKIE}=`)
+}
+
+export async function probeMe(ctx: APIRequestContext): Promise<number> {
+  return (await getMe(ctx)).status()
+}
+
+// POST /api/staff with an empty body: an Admin gets past [Authorize(Roles = "Admin")]
+// and fails model validation (400) without creating anything; an Employee is
+// rejected by authorization first (403); no session at all is 401. Lets specs
+// probe Admin API access without writing data.
+export async function probeAdminApi(ctx: APIRequestContext): Promise<number> {
+  return (await ctx.post(ENDPOINTS.staff, { data: {} })).status()
+}
+
+type ContextOptions = Parameters<typeof request.newContext>[0]
+
+// A standalone API context — independent of the page and of any saved
+// session — disposed once `fn` settles.
+export async function withApiContext<T>(options: ContextOptions, fn: (ctx: APIRequestContext) => Promise<T>) {
+  const ctx = await request.newContext(options)
+  try {
+    return await fn(ctx)
+  } finally {
+    await ctx.dispose()
+  }
+}
+
+// A standalone API context freshly signed in as `credentials`, for specs that
+// log out, revoke, or re-role a session and must not touch a shared one.
+export function withSignedInContext<T>(
+  credentials: Credentials,
+  fn: (ctx: APIRequestContext, user: AuthUser) => Promise<T>,
+) {
+  return withApiContext({}, async (ctx) => fn(ctx, await signIn(ctx, credentials)))
+}

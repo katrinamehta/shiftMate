@@ -1,63 +1,66 @@
-import { request, type APIRequestContext } from '@playwright/test'
 import fs from 'node:fs'
-import path from 'node:path'
+import type { APIRequestContext } from '@playwright/test'
+import { createStaff, withSignedInContext } from './tests/helpers/api'
+import {
+  ADMIN,
+  AUTH_DIR,
+  PERSONAS,
+  storageStateFor,
+  userFileFor,
+  type Credentials,
+  type Persona,
+  type SavedSession,
+} from './tests/helpers/auth'
+import { removeFromAuthRole, resetLockout, setStaffActive } from './tests/helpers/db'
 
-const API_URL = 'http://localhost:5169'
-const AUTH_DIR = path.join(__dirname, '.auth')
-
-const ADMIN_CREDENTIALS = { email: 'manager@shiftmate.com', password: 'Admin123!' }
-
-// A dedicated e2e-only Employee account, distinct from any account created
-// manually against the local dev DB — this one lives in the isolated
-// shiftmate_test database and is (re)used across `npm test` runs.
-const EMPLOYEE_CREDENTIALS = { email: 'e2e.employee@shiftmate.com', password: 'Password123!' }
-
-async function loginAndSave(ctx: APIRequestContext, credentials: { email: string; password: string }, name: string) {
-  const response = await ctx.post(`${API_URL}/api/auth/login`, { data: credentials })
-  if (!response.ok()) {
-    throw new Error(
-      `Global setup could not log in as ${credentials.email}: ${response.status()} ${await response.text()}`,
-    )
-  }
-
-  const user = await response.json()
-  await ctx.storageState({ path: path.join(AUTH_DIR, `${name}.json`) })
-  fs.writeFileSync(path.join(AUTH_DIR, `${name}-user.json`), JSON.stringify(user))
+async function saveSession(credentials: Credentials, session: SavedSession) {
+  await withSignedInContext(credentials, async (ctx, user) => {
+    await ctx.storageState({ path: storageStateFor(session) })
+    fs.writeFileSync(userFileFor(session), JSON.stringify(user))
+  })
 }
 
-// Authenticates the seeded Admin and a dedicated e2e Employee once, up front,
-// and saves each session's storageState (cookie) plus the raw login response
-// (for seeding sessionStorage — see helpers/auth.ts). The login endpoint's
-// rate limiter (5 req/min) only applies in Production (server/Program.cs), so
+// Idempotent: a prior local run may have already created this account, since
+// the test DB's data persists across `npm test` runs unless the db-test
+// container/volume is reset. A 409 here just means it already exists.
+async function ensurePersona(adminCtx: APIRequestContext, persona: Persona) {
+  const response = await createStaff(adminCtx, persona)
+  if (!response.ok() && response.status() !== 409) {
+    throw new Error(
+      `Global setup could not create e2e persona ${persona.email}: ${response.status()} ${await response.text()}`,
+    )
+  }
+}
+
+// Authenticates the seeded Admin and the saved-session personas once, up
+// front, and saves each session's storageState (cookie) plus the raw login
+// response (for seeding sessionStorage — see helpers/ui.ts). The login
+// endpoint's rate limiter only applies in Production (server/Program.cs), so
 // there's no hard cap here, but specs should still reuse these saved sessions
 // instead of driving the login form — it keeps the suite fast and avoids
 // coupling every spec to real Identity sign-in.
+//
+// Also creates every dedicated e2e persona (helpers/auth.ts PERSONAS) and
+// resets its mutable account state, so specs that lock out, deactivate, or
+// re-role an account start from the same place on every run.
 export default async function globalSetup() {
   fs.mkdirSync(AUTH_DIR, { recursive: true })
 
-  const adminCtx = await request.newContext()
-  await loginAndSave(adminCtx, ADMIN_CREDENTIALS, 'admin')
-
-  // Idempotent: a prior local run may have already created this account,
-  // since the test DB's data persists across `npm test` runs unless the
-  // db-test container/volume is reset. A 409 here just means it already exists.
-  const createResponse = await adminCtx.post(`${API_URL}/api/staff`, {
-    data: {
-      email: EMPLOYEE_CREDENTIALS.email,
-      password: EMPLOYEE_CREDENTIALS.password,
-      name: 'E2E Employee',
-      phoneNumber: '555-867-5309',
-      role: 'Server',
-    },
+  await withSignedInContext(ADMIN, async (adminCtx) => {
+    for (const persona of Object.values(PERSONAS)) {
+      await ensurePersona(adminCtx, persona)
+    }
   })
-  if (!createResponse.ok() && createResponse.status() !== 409) {
-    throw new Error(
-      `Global setup could not create the e2e employee account: ${createResponse.status()} ${await createResponse.text()}`,
-    )
-  }
-  await adminCtx.dispose()
 
-  const employeeCtx = await request.newContext()
-  await loginAndSave(employeeCtx, EMPLOYEE_CREDENTIALS, 'employee')
-  await employeeCtx.dispose()
+  for (const persona of Object.values(PERSONAS)) {
+    await resetLockout(persona.email)
+    await setStaffActive(persona.email, persona !== PERSONAS.deactivated)
+    // Only the seeded account is ever an Admin; undo any grant left behind by
+    // an interrupted session-revocation.spec.ts run.
+    await removeFromAuthRole(persona.email, 'Admin')
+  }
+
+  await saveSession(ADMIN, 'admin')
+  await saveSession(PERSONAS.employee, 'employee')
+  await saveSession(PERSONAS.managerEmployee, 'manager-employee')
 }

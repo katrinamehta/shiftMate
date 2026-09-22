@@ -4,10 +4,13 @@
   "version": "0.0.0",
   "scripts": {
     "migrate:test": "dotnet ef database update --project ../server -s ../server --connection \"Host=localhost;Port=5434;Database=shiftmate_test;Username=shiftmate;Password=shiftmate_dev\"",
-    "test": "npm run migrate:test && playwright test"
+    "test": "npm run migrate:test && playwright test",
+    "test:ui": "npm run migrate:test && playwright test --ui"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
-    "@types/node": "^24.13.3"
+    "@types/node": "^24.13.3",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.0"
   }
 }

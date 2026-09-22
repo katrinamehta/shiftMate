@@ -5,7 +5,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: 'html',
+  // HTML report in playwright-report/ (`npx playwright show-report`), plus a
+  // JUnit file for CI dashboards. Both output dirs are gitignored.
+  reporter: [
+    ['html', { open: 'never' }],
+    ['junit', { outputFile: 'test-results/junit.xml' }],
+  ],
   // Logs in once as Admin and once as a dedicated e2e Employee, saving each
   // session's storageState under .auth/ for specs to reuse — see
   // global-setup.ts for why (the login endpoint is rate-limited).
@@ -13,7 +18,10 @@ export default defineConfig({
 
   use: {
     baseURL: 'http://localhost:5174',
-    trace: 'on-first-retry',
+    // Kept for every failure, not just retries — retries are 0 locally, so
+    // 'on-first-retry' never produced a trace outside CI.
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
 
   webServer: [
