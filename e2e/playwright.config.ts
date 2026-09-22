@@ -1,0 +1,44 @@
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: 'html',
+
+  use: {
+    baseURL: 'http://localhost:5174',
+    trace: 'on-first-retry',
+  },
+
+  webServer: [
+    {
+      name: 'server',
+      command: 'dotnet run --launch-profile Testing',
+      cwd: '../server',
+      url: 'http://localhost:5169/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      // Overrides config directly via env vars (same style docker-compose.yml
+      // uses for the `server` service) rather than via ASPNETCORE_ENVIRONMENT
+      // + an appsettings.Testing.json: a machine-level ASPNETCORE_ENVIRONMENT
+      // set for other .NET projects can silently defeat the launch profile's
+      // environment switch, but config env vars always win over appsettings*.json.
+      env: {
+        ConnectionStrings__DefaultConnection:
+          'Host=localhost;Port=5434;Database=shiftmate_test;Username=shiftmate;Password=shiftmate_dev',
+        Cors__ClientOrigin: 'http://localhost:5174',
+        SeedDemoData: 'true',
+      },
+    },
+    {
+      name: 'client',
+      command: 'npm run dev:e2e',
+      cwd: '../client',
+      url: 'http://localhost:5174',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
+})

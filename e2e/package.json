@@ -1,0 +1,13 @@
+{
+  "name": "e2e",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "migrate:test": "dotnet ef database update --project ../server -s ../server --connection \"Host=localhost;Port=5434;Database=shiftmate_test;Username=shiftmate;Password=shiftmate_dev\"",
+    "test": "npm run migrate:test && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.13.3"
+  }
+}

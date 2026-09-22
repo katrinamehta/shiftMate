@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +84,24 @@ builder.Services.AddProblemDetails();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    if (builder.Environment.IsProduction())
+    {
+        // Applies to every endpoint, partitioned per client IP, so one
+        // abusive/misbehaving client can't degrade the API for everyone else.
+        // Scoped to Production only so local dev and the Playwright E2E suite
+        // (which can fire many requests back-to-back) aren't throttled.
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 100,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+    }
+
     options.AddFixedWindowLimiter("login", opt =>
     {
         opt.PermitLimit = 5;
