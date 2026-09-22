@@ -25,10 +25,13 @@ export function userFacingErrorMessage(err: unknown, fallback: string): string {
 
 function parseErrorMessage(data: unknown, statusText: string): string {
   if (data && typeof data === 'object') {
-    const body = data as { error?: unknown; title?: unknown; errors?: Record<string, string[]> }
+    const body = data as { error?: unknown; title?: unknown; errors?: unknown }
     if (typeof body.error === 'string') return body.error
+    // Service-level failures (e.g. Identity password rules) arrive as a flat list.
+    if (Array.isArray(body.errors) && body.errors.length > 0) return body.errors.join(' ')
     if (typeof body.title === 'string') {
-      const firstFieldError = body.errors && Object.values(body.errors)[0]?.[0]
+      const fieldErrors = body.errors as Record<string, string[]> | undefined
+      const firstFieldError = fieldErrors && Object.values(fieldErrors)[0]?.[0]
       return firstFieldError ?? body.title
     }
   }

@@ -62,12 +62,21 @@ public class StaffService(
             return CreateStaffResult.Failed(["Role must be one of: Server, Cook, Manager."]);
         }
 
+        if (!PhoneNumberNormalizer.TryNormalize(request.PhoneNumber, out var phoneNumber))
+        {
+            return CreateStaffResult.Failed([PhoneNumberNormalizer.InvalidMessage]);
+        }
+
         var user = new IdentityUser
         {
-            UserName = request.Name,
             Email = request.Email,
             EmailConfirmed = true
         };
+        // Identity requires a unique username, but nothing in ShiftMate reads it —
+        // login is by email and the display name lives on Staff. Using the user's
+        // own immutable Id keeps it unique (staff names can repeat) and means an
+        // email change never has to be mirrored into the username.
+        user.UserName = user.Id;
 
         // Wrap Identity user creation and the linked Staff row in one transaction —
         // both share this scoped AppDbContext, so a failure partway through rolls
@@ -94,7 +103,7 @@ public class StaffService(
         {
             Name = request.Name,
             Role = staffRole,
-            PhoneNumber = request.PhoneNumber,
+            PhoneNumber = phoneNumber,
             IsActive = true,
             IdentityUserId = user.Id
         };

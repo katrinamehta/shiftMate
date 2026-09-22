@@ -24,3 +24,15 @@ export function listStaff(filters: StaffListFilters, signal?: AbortSignal): Prom
     signal,
   })
 }
+
+export interface CreateStaffInput {
+  name: string
+  email: string
+  phoneNumber: string
+  role: StaffRole
+  password: string
+}
+
+export function createStaff(input: CreateStaffInput): Promise<StaffMember> {
+  return apiRequest<StaffMember>('/api/staff', { method: 'POST', data: input })
+}

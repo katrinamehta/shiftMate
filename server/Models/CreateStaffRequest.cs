@@ -13,7 +13,8 @@ public class CreateStaffRequest
     [Required, MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    [Required, Phone, MaxLength(20)]
+    // Format is validated and normalized to E.164 by StaffService (PhoneNumberNormalizer).
+    [Required, MaxLength(20)]
     public string PhoneNumber { get; set; } = string.Empty;
 
     // One of "Server", "Cook", "Manager" (StaffRole enum name, case-insensitive).

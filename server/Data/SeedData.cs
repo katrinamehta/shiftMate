@@ -28,10 +28,11 @@ public static class SeedData
         {
             adminUser = new IdentityUser
             {
-                UserName = AdminName,
                 Email = AdminEmail,
                 EmailConfirmed = true
             };
+            // Same convention as StaffService.CreateStaffAsync: username = Id.
+            adminUser.UserName = adminUser.Id;
 
             var result = await userManager.CreateAsync(adminUser, AdminPassword);
             if (!result.Succeeded)

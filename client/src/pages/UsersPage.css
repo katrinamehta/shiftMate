@@ -10,8 +10,44 @@
 
 .staff__header {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff__heading {
+  display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.staff__add {
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--chalk);
+  background: var(--flame);
+  border: none;
+  border-radius: 4px;
+  padding: 10px 18px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.staff__add:hover {
+  background: var(--flame-strong);
+}
+
+/* Always rendered so screen readers announce the text when it appears. */
+.staff__notice {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--flame);
+}
+
+.staff__notice:empty {
+  display: none;
 }
 
 .staff__eyebrow {
@@ -72,117 +108,6 @@
   border-bottom-color: var(--flame);
 }
 
-.staff__message {
-  color: var(--ink-muted);
-}
-
-.staff__message--error {
-  color: var(--flame-strong);
-}
-
-.staff__error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-}
-
-.staff__retry {
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 7px 14px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.staff__retry:hover {
-  border-color: var(--flame);
-  color: var(--flame);
-}
-
-.staff__table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-
-.staff__table th {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-align: left;
-  color: var(--ink-muted);
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.staff__table td {
-  padding: 14px 16px;
-  border-bottom: 1px dashed var(--line);
-  vertical-align: middle;
-}
-
-.staff__table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.staff__name {
-  font-weight: 600;
-}
-
-.staff__mono {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.staff__email {
-  color: var(--ink-muted);
-  overflow-wrap: anywhere;
-}
-
-.staff__role {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.staff__status {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 3px 9px;
-}
-
-.staff__status--active {
-  color: var(--flame);
-}
-
-.staff__status--inactive {
-  color: var(--ink-muted);
-}
-
-.staff__row--inactive .staff__name,
-.staff__row--inactive .staff__mono {
-  color: var(--ink-muted);
-}
-
-/* Below this width the table collapses into one card per staff member, with
-   each cell labelled from its data-label attribute. */
 @media (max-width: 720px) {
   .staff {
     padding: 28px 16px 40px;
@@ -190,48 +115,5 @@
 
   .staff__title {
     font-size: 32px;
-  }
-
-  .staff__table,
-  .staff__table tbody,
-  .staff__table tr,
-  .staff__table td {
-    display: block;
-  }
-
-  .staff__table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .staff__table tr {
-    padding: 12px 16px;
-    border-bottom: 1px dashed var(--line);
-  }
-
-  .staff__table tbody tr:last-child {
-    border-bottom: none;
-  }
-
-  .staff__table td {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 4px 0;
-    border-bottom: none;
-    text-align: right;
-  }
-
-  .staff__table td::before {
-    content: attr(data-label);
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-    text-align: left;
   }
 }
