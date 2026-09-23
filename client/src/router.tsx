@@ -3,10 +3,10 @@ import { LandingRedirect } from './routes/LandingRedirect'
 import { RequireAuth } from './routes/RequireAuth'
 import { RequireRole } from './routes/RequireRole'
 import { AppLayout } from './layouts/AppLayout'
-import { LoginPage } from './pages/LoginPage'
-import { MyShiftsPage } from './pages/MyShiftsPage'
-import { SchedulePage } from './pages/SchedulePage'
-import { UsersPage } from './pages/UsersPage'
+import { LoginPage } from './pages/auth/LoginPage/LoginPage'
+import { MyShiftsPage } from './pages/schedule/MyShiftsPage/MyShiftsPage'
+import { SchedulePage } from './pages/schedule/SchedulePage/SchedulePage'
+import { UsersPage } from './pages/staff/UsersPage/UsersPage'
 
 export const router = createBrowserRouter([
   { path: '/login', Component: LoginPage },
