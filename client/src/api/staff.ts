@@ -1,7 +1,5 @@
 import { apiRequest } from './client'
-
-export const STAFF_ROLES = ['Server', 'Cook', 'Manager'] as const
-export type StaffRole = (typeof STAFF_ROLES)[number]
+import type { StaffRole } from '../constants/staffRole'
 
 export interface StaffMember {
   id: number

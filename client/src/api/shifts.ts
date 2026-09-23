@@ -1,5 +1,6 @@
 import { apiRequest } from './client'
-import type { StaffRole } from './staff'
+import type { StaffRole } from '../constants/staffRole'
+import type { ShiftStatus } from '../constants/shiftStatus'
 
 // Dates (yyyy-MM-dd) and times (HH:mm) are all in the restaurant's timezone,
 // never the browser's — the server does every conversion.
@@ -12,7 +13,7 @@ export interface Shift {
   role: StaffRole
   assignedStaffId: number | null
   assignedStaffName: string | null
-  status: 'Assigned' | 'Unassigned'
+  status: ShiftStatus
 }
 
 export interface WeekSchedule {
