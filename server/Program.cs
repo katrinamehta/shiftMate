@@ -149,11 +149,16 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    // Non-Development returns an opaque problem-details 500 instead of the
-    // developer exception page (which is on by default only in Development).
-    app.UseExceptionHandler();
     app.UseHsts();
 }
+
+// An opaque problem-details 500 in every environment, including Development:
+// this is an API with no server-rendered page for a human to read the
+// framework's own developer exception page on, so there's no audience for
+// leaking exception details to the client. Full details still reach the
+// server's own console/log output (see the exception logged just above this
+// middleware's response in the terminal running `dotnet run`).
+app.UseExceptionHandler();
 
 app.UseCors(ClientCorsPolicy);
 

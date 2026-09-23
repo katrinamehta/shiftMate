@@ -4,8 +4,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { useAuth } from '../auth/useAuth'
-import { ApiError } from '../api/client'
+import { ApiError, userFacingErrorMessage } from '../api/client'
 import './LoginPage.css'
+
+const LOGIN_FAILED_MESSAGE = 'Something went wrong. Please try again.'
 
 const timeFormatter = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
@@ -55,7 +57,9 @@ export function LoginPage() {
       await login(values.email, values.password)
       navigate('/', { replace: true })
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : 'Could not reach the server.')
+      setServerError(
+        err instanceof ApiError ? userFacingErrorMessage(err, LOGIN_FAILED_MESSAGE) : 'Could not reach the server.',
+      )
     }
   }
 
