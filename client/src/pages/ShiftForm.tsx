@@ -107,7 +107,8 @@ export function ShiftForm({ shift, onSuccess, onCancel, onPendingChange }: Shift
   // Guarded on the role still matching the shift's original role so that
   // changing the role away (which already clears assignedStaffId via the
   // Role select's onChange) is never silently undone by this effect firing
-  // again once the new role's staff list resolves.
+  // again once the new role's staff list resolves. Switching back to the
+  // original role re-applies the original assignee, which is intended.
   useEffect(() => {
     if (!isEdit || !shift.assignedStaffId || role !== shift.role || !candidates) return
     setValue('assignedStaffId', String(shift.assignedStaffId))

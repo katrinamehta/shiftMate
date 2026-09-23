@@ -242,16 +242,27 @@ describe('ShiftForm (edit)', () => {
     expect(assignee()).toHaveValue('1')
   })
 
-  it('does not restore the original assignee after switching to a different role', async () => {
+  it('does not resubmit the original assignee after switching to a different role', async () => {
     handleStaffList()
+    const bodies: unknown[] = []
+    server.use(
+      http.put(apiUrl('/api/shifts/10'), async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ ...created, role: 'Cook', assignedStaffId: null })
+      }),
+    )
     const { user } = renderEditForm()
     await waitFor(() => expect(assignee()).toBeEnabled())
     expect(assignee()).toHaveValue('1')
 
     await user.selectOptions(screen.getByLabelText('Role'), 'Cook')
     await waitFor(() => expect(assignee()).toBeEnabled())
-
     expect(assignee()).toHaveValue('')
+
+    await user.click(saveButton())
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ role: 'Cook', assignedStaffId: null })
   })
 
   it('saves changes with PUT and reports success', async () => {
