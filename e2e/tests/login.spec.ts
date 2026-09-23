@@ -4,12 +4,12 @@ import { ADMIN, AUTH_COOKIE, INVALID_CREDENTIALS, PERSONAS, UNKNOWN_USER, authUs
 import {
   fillLoginForm,
   getAuthCookie,
+  pageHeading,
   readCachedUser,
   signInButton,
   submitLoginForm,
   trackRequests,
   usersNavLink,
-  welcomeHeading,
 } from './helpers/ui'
 
 // The login rate limiter (5/min) only applies in Production, not here — see
@@ -107,7 +107,7 @@ test.describe('Login form: rejected credentials', () => {
 
     await submitLoginForm(page, employee)
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
@@ -139,25 +139,27 @@ test.describe('Login form: rejected credentials', () => {
 })
 
 test.describe('Login form: successful sign-in', () => {
-  test('signs in the seeded admin and lands on the home page', async ({ page }) => {
+  test('signs in the seeded admin and lands on the schedule page', async ({ page }) => {
     await page.goto('/login')
 
     await submitLoginForm(page, ADMIN)
 
-    await expect(page).toHaveURL('/')
-    await expect(welcomeHeading(page, 'John')).toBeVisible()
+    // LandingRedirect sends Admin -> /schedule.
+    await expect(page).toHaveURL('/schedule')
+    await expect(pageHeading(page, 'Schedule')).toBeVisible()
     await expect(usersNavLink(page)).toBeVisible()
     await expect(page.getByRole('banner')).toContainText('John Doe')
     await expect(page.getByRole('banner').getByText('Admin', { exact: true })).toBeVisible()
   })
 
-  test('signs in an employee, lands on the home page, and hides admin navigation', async ({ page }) => {
+  test('signs in an employee, lands on their shifts page, and hides admin navigation', async ({ page }) => {
     await page.goto('/login')
 
     await submitLoginForm(page, employee)
 
-    await expect(page).toHaveURL('/')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    // LandingRedirect sends Employee -> /my-shifts.
+    await expect(page).toHaveURL('/my-shifts')
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
     await expect(usersNavLink(page)).toHaveCount(0)
     await expect(page.getByRole('banner')).toContainText(employee.name)
     await expect(page.getByRole('banner').getByText('Employee', { exact: true })).toBeVisible()
@@ -167,7 +169,7 @@ test.describe('Login form: successful sign-in', () => {
     await page.goto('/login')
 
     await submitLoginForm(page, employee)
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
 
     expect(await readCachedUser(page)).toEqual(authUserFor(employee))
 
@@ -185,7 +187,7 @@ test.describe('Login form: successful sign-in', () => {
     await fillLoginForm(page, employee)
     await page.getByLabel('Password').press('Enter')
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
   })
 
   test('ignores leading and trailing whitespace around the email', async ({ page }) => {
@@ -194,17 +196,18 @@ test.describe('Login form: successful sign-in', () => {
     // <input type="email"> strips surrounding whitespace from its value.
     await submitLoginForm(page, { ...employee, email: `  ${employee.email}  ` })
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
   })
 
-  test('after being bounced from a protected route, signing in lands on the home page', async ({ page }) => {
+  test('after being bounced from a protected route, signing in lands on the landing page', async ({ page }) => {
     await page.goto('/users')
     await expect(page).toHaveURL('/login')
 
     await submitLoginForm(page, ADMIN)
 
     // RequireAuth doesn't carry the originally requested route through to
-    // /login, so there's no return-to redirect — every sign-in lands on /.
-    await expect(page).toHaveURL('/')
+    // /login, so there's no return-to redirect — every sign-in lands on '/',
+    // which LandingRedirect then sends on to the role's own landing page.
+    await expect(page).toHaveURL('/schedule')
   })
 })

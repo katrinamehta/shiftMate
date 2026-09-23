@@ -3,12 +3,12 @@ import { ENDPOINTS, probeMe } from './helpers/api'
 import { SESSION_KEY, loadUser, storageStateFor } from './helpers/auth'
 import {
   openSignedIn,
+  pageHeading,
   readCachedUser,
   signInButton,
   signOutButton,
   trackRequests,
   usersNavLink,
-  welcomeHeading,
 } from './helpers/ui'
 
 // Client-side session behaviour: route guards, sessionStorage hydration, and
@@ -67,13 +67,14 @@ test.describe('Admin session', () => {
 
     await page.goto('/')
     await page.reload()
-    await expect(welcomeHeading(page, 'John')).toBeVisible()
+    await expect(page).toHaveURL('/schedule')
+    await expect(pageHeading(page, 'Schedule')).toBeVisible()
   })
 
-  test('is redirected from /login back to the home page', async ({ page }) => {
+  test('is redirected from /login back to their landing page', async ({ page }) => {
     await openSignedIn(page, 'admin', '/login')
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/schedule')
     await expect(usersNavLink(page)).toBeVisible()
   })
 })
@@ -84,14 +85,15 @@ test.describe('Employee session', () => {
   test('does not see the admin-only Users nav link', async ({ page }) => {
     await openSignedIn(page, 'employee')
 
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(page).toHaveURL('/my-shifts')
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
     await expect(usersNavLink(page)).toHaveCount(0)
   })
 
-  test('is redirected home when visiting the admin-only route directly', async ({ page }) => {
+  test('is redirected to their own landing page when visiting the admin-only route directly', async ({ page }) => {
     await openSignedIn(page, 'employee', '/users')
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
     await expect(page.getByRole('heading', { name: 'Staff' })).toHaveCount(0)
   })
 
@@ -100,8 +102,8 @@ test.describe('Employee session', () => {
 
     await page.reload()
 
-    await expect(page).toHaveURL('/')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(page).toHaveURL('/my-shifts')
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
   })
 })
 
@@ -120,10 +122,10 @@ test.describe('Employee session with the Manager job title', () => {
     await expect(page.getByRole('banner').getByText('Manager', { exact: true })).toHaveCount(0)
   })
 
-  test('is redirected home when visiting the admin-only route directly', async ({ page }) => {
+  test('is redirected to their own landing page when visiting the admin-only route directly', async ({ page }) => {
     await openSignedIn(page, 'manager-employee', '/users')
 
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/my-shifts')
   })
 })
 
@@ -182,7 +184,7 @@ test.describe('Multiple tabs', () => {
     context,
   }) => {
     await openSignedIn(page, 'employee')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
 
     const secondTab = await context.newPage()
     await secondTab.goto('/')
@@ -191,7 +193,7 @@ test.describe('Multiple tabs', () => {
     expect(await probeMe(secondTab.request)).toBe(200)
     // The original tab is unaffected.
     await page.reload()
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
   })
 
   test('a tab opened from the app inherits the sessionStorage cache and starts signed in', async ({
@@ -207,7 +209,7 @@ test.describe('Multiple tabs', () => {
     await popup.waitForLoadState()
 
     // Browsers copy sessionStorage into tabs opened via window.open.
-    await expect(popup).toHaveURL('/')
-    await expect(welcomeHeading(popup, 'E2E')).toBeVisible()
+    await expect(popup).toHaveURL('/my-shifts')
+    await expect(pageHeading(popup, 'My Shifts')).toBeVisible()
   })
 })

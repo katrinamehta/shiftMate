@@ -7,7 +7,7 @@ import { formatDayHeading } from '../lib/dates'
 import { DeleteShiftDialog } from './DeleteShiftDialog'
 import { ShiftDetailsDialog } from './ShiftDetailsDialog'
 import { ShiftFormModal } from './ShiftFormModal'
-import { WeekGrid } from './WeekGrid'
+import { WeekGrid } from '../components/WeekGrid'
 import './SchedulePage.css'
 
 const LOAD_FAILED_MESSAGE = "Couldn't load the schedule. Please try again."

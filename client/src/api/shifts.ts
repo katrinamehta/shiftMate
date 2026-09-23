@@ -27,6 +27,11 @@ export function getWeek(weekStart?: string, signal?: AbortSignal): Promise<WeekS
   return apiRequest<WeekSchedule>('/api/shifts', { params: { weekStart }, signal })
 }
 
+// Same shape as getWeek, but scoped to the authenticated employee's own shifts.
+export function getMyWeek(weekStart?: string, signal?: AbortSignal): Promise<WeekSchedule> {
+  return apiRequest<WeekSchedule>('/api/shifts/mine', { params: { weekStart }, signal })
+}
+
 export interface CreateShiftInput {
   date: string
   // An end earlier than the start ends the next day.

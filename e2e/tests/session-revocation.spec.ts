@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { deactivateStaff, probeAdminApi, probeMe, withApiContext, withSignedInContext } from './helpers/api'
 import { PERSONAS, storageStateFor } from './helpers/auth'
 import { addToAuthRole, bumpSecurityStamp, removeFromAuthRole, setStaffActive } from './helpers/db'
-import { readCachedUser, signInViaApi, welcomeHeading } from './helpers/ui'
+import { pageHeading, readCachedUser, signInViaApi } from './helpers/ui'
 
 // What happens to an already-issued session when the account changes under
 // it. Revocation is immediate: ActiveSessionValidator (server/Services) checks
@@ -71,7 +71,7 @@ test.describe('Session revocation', () => {
     try {
       await signInViaApi(page, persona)
       await page.goto('/')
-      await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+      await expect(pageHeading(page, 'My Shifts')).toBeVisible()
 
       await withApiContext({ storageState: storageStateFor('admin') }, async (admin) => {
         expect((await deactivateStaff(admin, persona)).status()).toBe(200)

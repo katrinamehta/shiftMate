@@ -53,8 +53,14 @@ export function trackRequests(page: Page, url: string) {
 export const signInButton = (page: Page) => page.getByRole('button', { name: 'Sign in' })
 export const signOutButton = (page: Page) => page.getByRole('button', { name: 'Sign out' })
 export const usersNavLink = (page: Page) => page.getByRole('link', { name: 'Users' })
-export const welcomeHeading = (page: Page, firstName: string) =>
-  page.getByRole('heading', { name: `Welcome back, ${firstName}.` })
+export const myShiftsNavLink = (page: Page) => page.getByRole('link', { name: 'My Shifts' })
+export const scheduleNavLink = (page: Page) => page.getByRole('link', { name: 'Schedule' })
+
+// The <h1> of whichever page a signed-in visitor lands on. There's no more
+// shared "Welcome back" home page (LandingRedirect sends Admin -> /schedule,
+// Employee -> /my-shifts), so specs assert the role-specific landing heading
+// instead: pageHeading(page, 'Schedule') or pageHeading(page, 'My Shifts').
+export const pageHeading = (page: Page, title: string) => page.getByRole('heading', { name: title, level: 1 })
 
 export async function fillLoginForm(page: Page, { email, password }: Credentials) {
   await page.getByLabel('Email').fill(email)

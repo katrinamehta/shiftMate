@@ -8,6 +8,8 @@ export const ENDPOINTS = {
   logout: `${API_URL}/api/auth/logout`,
   me: `${API_URL}/api/auth/me`,
   staff: `${API_URL}/api/staff`,
+  shifts: `${API_URL}/api/shifts`,
+  shiftsMine: `${API_URL}/api/shifts/mine`,
 } as const
 
 // Partial so request-validation specs can send incomplete bodies.
@@ -67,6 +69,84 @@ export async function deactivateStaff(adminCtx: APIRequestContext, persona: Pers
   const member = await findStaff(adminCtx, persona.email)
   if (!member) throw new Error(`deactivateStaff: ${persona.email} is not an active staff member`)
   return adminCtx.post(`${ENDPOINTS.staff}/${member.id}/deactivate`)
+}
+
+// The restaurant's single configured timezone (server/appsettings.json
+// Restaurant:TimeZoneId), not overridden for the E2E Testing profile.
+const RESTAURANT_TIME_ZONE = 'America/New_York'
+
+// Shape of GET /api/shifts and /api/shifts/mine entries (server/Models/ShiftResponse.cs).
+export interface ApiShift {
+  id: number
+  date: string
+  startTime: string
+  endTime: string
+  endsNextDay: boolean
+  role: Persona['staffRole']
+  assignedStaffId: number | null
+  assignedStaffName: string | null
+  status: 'Assigned' | 'Unassigned'
+}
+
+// Shape of GET /api/shifts and /api/shifts/mine (server/Models/WeekScheduleResponse.cs).
+export interface WeekSchedule {
+  weekStart: string
+  shifts: ApiShift[]
+}
+
+export interface CreateShiftInput {
+  date: string
+  startTime: string
+  endTime: string
+  role: Persona['staffRole']
+  assignedStaffId?: number | null
+}
+
+// A start/end time an hour from now, expressed as the restaurant-local
+// date/HH:mm strings CreateShiftRequest expects. An hour out is always past
+// ShiftService's "shifts can't be created in the past" check, and — outside
+// the rare run that starts within the last hour of Sunday in the restaurant's
+// timezone — still falls in the current week, so the seeded shift shows up in
+// this week's GET /api/shifts and /api/shifts/mine.
+export function soonShiftTimes() {
+  const start = new Date(Date.now() + 60 * 60 * 1000)
+  const end = new Date(start.getTime() + 60 * 60 * 1000)
+  const partsOf = (date: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: RESTAURANT_TIME_ZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+        .formatToParts(date)
+        .map((p) => [p.type, p.value]),
+    )
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+  }
+  const from = partsOf(start)
+  const to = partsOf(end)
+  return { date: from.date, startTime: from.time, endTime: to.time }
+}
+
+// Creates a shift through the real endpoint. `adminCtx` must be signed in as
+// the Admin — POST /api/shifts is Admin-only.
+export function createShift(adminCtx: APIRequestContext, input: CreateShiftInput) {
+  return adminCtx.post(ENDPOINTS.shifts, { data: input })
+}
+
+// Deletes a shift through the real endpoint. `adminCtx` must be signed in as
+// the Admin.
+export function deleteShift(adminCtx: APIRequestContext, id: number) {
+  return adminCtx.delete(`${ENDPOINTS.shifts}/${id}`)
+}
+
+// GET /api/shifts/mine — self-scoped, works for any authenticated session.
+export function getMyWeek(ctx: APIRequestContext, weekStart?: string) {
+  return ctx.get(ENDPOINTS.shiftsMine, weekStart ? { params: { weekStart } } : undefined)
 }
 
 export function setCookieHeader(response: APIResponse) {

@@ -3,12 +3,12 @@ import { ENDPOINTS, probeMe, setCookieHeader, signIn, withApiContext } from './h
 import { AUTH_COOKIE, PERSONAS } from './helpers/auth'
 import {
   getAuthCookie,
+  pageHeading,
   readCachedUser,
   signInViaApi,
   signOut,
   signOutButton,
   submitLoginForm,
-  welcomeHeading,
 } from './helpers/ui'
 
 // Every test here signs in fresh as the dedicated `lifecycle` persona rather
@@ -27,7 +27,7 @@ test.describe('Sign out', () => {
   }) => {
     await signInViaApi(page, persona)
     await page.goto('/')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
     expect(await getAuthCookie(context)).toBeDefined()
 
     await signOut(page)
@@ -49,19 +49,24 @@ test.describe('Sign out', () => {
     // lands on a page that was rendered while signed in.
     await page.goto('/')
     await page.goto('/?visit=2')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
 
     await signOut(page)
     await page.goBack()
 
     await expect(page).toHaveURL('/login')
-    await expect(welcomeHeading(page, 'E2E')).toHaveCount(0)
+    await expect(pageHeading(page, 'My Shifts')).toHaveCount(0)
     await expect(signOutButton(page)).toHaveCount(0)
   })
 
   test('still signs the UI out when the server session is already gone', async ({ page, context }) => {
     await signInViaApi(page, persona)
     await page.goto('/')
+    // Wait for the landing page's own data fetch to settle before pulling the
+    // cookie — otherwise that in-flight request 401s once the cookie is gone
+    // and the global unauthorized handler redirects to /login on its own,
+    // before we get a chance to exercise a UI-initiated sign-out below.
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
     await context.clearCookies()
 
     // POST /api/auth/logout now 401s; AuthProvider.logout swallows that and
@@ -78,8 +83,8 @@ test.describe('Sign out', () => {
 
     await submitLoginForm(page, persona)
 
-    await expect(page).toHaveURL('/')
-    await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+    await expect(page).toHaveURL('/my-shifts')
+    await expect(pageHeading(page, 'My Shifts')).toBeVisible()
   })
 })
 

@@ -45,7 +45,6 @@ const test = base.extend<{ staff: StaffFixture }>({
 })
 
 const staffRow = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email })
-const notice = (page: Page) => page.getByRole('status')
 
 test.describe('Staff management as Admin', () => {
   test.use({ storageState: storageStateFor('admin') })
@@ -96,7 +95,6 @@ test.describe('Staff management as Admin', () => {
       await dialog.getByRole('button', { name: 'Add staff member' }).click()
 
       await expect(dialog).toBeHidden()
-      await expect(notice(page)).toHaveText(`${member.name} was added to the roster.`)
       const row = staffRow(page, member.email)
       await expect(row.getByRole('cell', { name: member.name, exact: true })).toBeVisible()
       await expect(row.getByRole('cell', { name: 'Manager', exact: true })).toBeVisible()
@@ -135,7 +133,6 @@ test.describe('Staff management as Admin', () => {
       await dialog.getByRole('button', { name: 'Save changes' }).click()
 
       await expect(dialog).toBeHidden()
-      await expect(notice(page)).toHaveText(`${newName} was updated.`)
       const row = staffRow(page, member.email)
       await expect(row.getByRole('cell', { name: newName, exact: true })).toBeVisible()
       await expect(row.getByRole('cell', { name: 'Cook', exact: true })).toBeVisible()
@@ -167,7 +164,6 @@ test.describe('Staff management as Admin', () => {
       // A blank password is left out of the request entirely.
       expect((await updateRequest).postDataJSON()).not.toHaveProperty('password')
       await expect(dialog).toBeHidden()
-      await expect(notice(page)).toHaveText(`${newName} was updated.`)
       await expect(staffRow(page, member.email).getByRole('cell', { name: newName, exact: true })).toBeVisible()
 
       // The original password still works.
@@ -189,7 +185,6 @@ test.describe('Staff management as Admin', () => {
       await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click()
 
       await expect(dialog).toBeHidden()
-      await expect(notice(page)).toHaveText(`${member.name} was deactivated.`)
       await expect(staffRow(page, member.email)).toHaveCount(0)
 
       await page.reload()

@@ -41,6 +41,30 @@ public class ShiftService(AppDbContext db, IOptions<RestaurantOptions> restauran
         };
     }
 
+    // Same week/timezone logic as GetWeekAsync, but scoped to one staff member's
+    // own shifts — staffId must come from the authenticated caller, never a
+    // query/route parameter (BOLA defense).
+    public async Task<WeekScheduleResponse> GetMyWeekAsync(
+        int staffId, DateOnly? weekStart, CancellationToken cancellationToken = default)
+    {
+        var monday = StartOfWeek(weekStart ?? Today());
+        var startUtc = ToUtc(monday, TimeOnly.MinValue);
+        var endUtc = ToUtc(monday.AddDays(7), TimeOnly.MinValue);
+
+        var shifts = await db.Shifts
+            .AsNoTracking()
+            .Include(s => s.AssignedStaff)
+            .Where(s => s.StartTime >= startUtc && s.StartTime < endUtc && s.AssignedStaffId == staffId)
+            .OrderBy(s => s.StartTime)
+            .ToListAsync(cancellationToken);
+
+        return new WeekScheduleResponse
+        {
+            WeekStart = monday.ToString(DateFormat, CultureInfo.InvariantCulture),
+            Shifts = shifts.Select(ToResponse).ToList()
+        };
+    }
+
     public async Task<CreateShiftResult> CreateShiftAsync(CreateShiftRequest request)
     {
         if (!DateOnly.TryParseExact(request.Date, DateFormat, CultureInfo.InvariantCulture,

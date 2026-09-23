@@ -12,13 +12,19 @@ export function NavBar() {
   return (
     <header className="navbar">
       <span className="navbar__brand">ShiftMate</span>
-      {user.roles.includes('Admin') && (
+      {user.roles.includes('Admin') ? (
         <nav className="navbar__links">
           <NavLink to="/schedule" className="navbar__link">
             Schedule
           </NavLink>
           <NavLink to="/users" className="navbar__link">
             Users
+          </NavLink>
+        </nav>
+      ) : (
+        <nav className="navbar__links">
+          <NavLink to="/my-shifts" className="navbar__link">
+            My Shifts
           </NavLink>
         </nav>
       )}
