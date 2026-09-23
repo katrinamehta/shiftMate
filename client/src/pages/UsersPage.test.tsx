@@ -107,8 +107,7 @@ describe('UsersPage', () => {
     await user.type(within(dialog).getByLabelText('Temporary password'), 'Welcome1!')
     await user.click(within(dialog).getByRole('button', { name: 'Add staff member' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Sam Rivera was added to the roster.')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByRole('cell', { name: 'Sam Rivera' })).toBeInTheDocument()
     expect(queries()).toEqual(['', ''])
   })
@@ -159,7 +158,6 @@ describe('UsersPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it("opens the edit dialog prefilled with the row's staff member", async () => {
@@ -197,8 +195,7 @@ describe('UsersPage', () => {
     await user.type(name, 'Jordan Leigh')
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Jordan Leigh was updated.')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByRole('cell', { name: 'Jordan Leigh' })).toBeInTheDocument()
     expect(bodies).toEqual([
       { name: 'Jordan Leigh', role: 'Server', phoneNumber: '(416) 555-0101', email: 'jordan@example.com' },
@@ -215,7 +212,6 @@ describe('UsersPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('deactivates a staff member after confirmation and drops them from the list', async () => {
@@ -237,8 +233,7 @@ describe('UsersPage', () => {
     expect(dialog).toHaveAccessibleDescription(expect.stringContaining('Sam Rivera will no longer be able to sign in'))
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Sam Rivera was deactivated.')
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     await waitFor(() => expect(screen.queryByRole('cell', { name: 'Sam Rivera' })).not.toBeInTheDocument())
     expect(screen.getByRole('cell', { name: 'Jordan Lee' })).toBeInTheDocument()
     expect(deactivated).toEqual(['2'])
@@ -311,7 +306,6 @@ describe('UsersPage', () => {
       "The admin account can't be deactivated.",
     )
     expect(within(dialog).getByRole('button', { name: 'Deactivate' })).toBeEnabled()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))

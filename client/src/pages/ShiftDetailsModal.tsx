@@ -18,9 +18,10 @@ interface ShiftDetailsModalProps {
   onChanged: (shift: Shift) => void
 }
 
-// Rendered as the children of the "Shift details" Modal in SchedulePage, the
-// same way ShiftForm is rendered as the create/edit Modal's children — so it
-// starts fresh each time that Modal opens for a (possibly different) shift.
+// Rendered as the children of the "Shift details" Modal in ShiftDetailsDialog,
+// the same way ShiftForm is rendered as the create/edit Modal's children in
+// ShiftFormModal — so it starts fresh each time that Modal opens for a
+// (possibly different) shift.
 export function ShiftDetailsModal({ shift, onEdit, onDeleteRequested, onChanged }: ShiftDetailsModalProps) {
   const { user } = useAuth()
   const canManage = (user?.roles.includes('Admin') ?? false) && !isPast(shift.date, shift.startTime)

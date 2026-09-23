@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
 import { userFacingErrorMessage } from '../api/client'
-import { deleteShift, getWeek, type Shift, type WeekSchedule } from '../api/shifts'
-import { ActionDialog } from '../components/ActionDialog'
-import { Modal } from '../components/Modal'
+import { getWeek, type Shift, type WeekSchedule } from '../api/shifts'
+import { PageHeader } from '../components/PageHeader'
 import { WeekNav } from '../components/WeekNav'
-import { formatDayHeading, formatTime } from '../lib/dates'
-import { ShiftDetailsModal } from './ShiftDetailsModal'
-import { ShiftForm } from './ShiftForm'
+import { formatDayHeading } from '../lib/dates'
+import { DeleteShiftDialog } from './DeleteShiftDialog'
+import { ShiftDetailsDialog } from './ShiftDetailsDialog'
+import { ShiftFormModal } from './ShiftFormModal'
 import { WeekGrid } from './WeekGrid'
 import './SchedulePage.css'
 
 const LOAD_FAILED_MESSAGE = "Couldn't load the schedule. Please try again."
-const DELETE_FAILED_MESSAGE = "Couldn't delete this shift. Please try again."
 
 export function SchedulePage() {
   // Undefined means "this week", resolved by the server in the restaurant's
@@ -20,13 +19,9 @@ export function SchedulePage() {
   const [schedule, setSchedule] = useState<WeekSchedule | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
   const [editingShift, setEditingShift] = useState<Shift | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
   const [selectedShift, setSelectedShift] = useState<Shift | null>(null)
   const [deletingShift, setDeletingShift] = useState<Shift | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   // Bumped after a create, edit, delete, assign/unassign, or "Try again", to
   // refetch the same week.
@@ -90,123 +85,51 @@ export function SchedulePage() {
     setRefreshKey((key) => key + 1)
   }
 
+  // The details dialog stays open underneath the delete confirmation, so
+  // selectedShift is deliberately left alone here.
   const openDelete = (shift: Shift) => {
-    setDeleteError(null)
     setDeletingShift(shift)
   }
 
-  const closeDelete = () => {
+  const handleDeleted = () => {
     setDeletingShift(null)
-    setDeleteError(null)
-  }
-
-  const confirmDelete = async () => {
-    if (!deletingShift) return
-    setDeleteError(null)
-    setIsDeleting(true)
-    try {
-      await deleteShift(deletingShift.id)
-      setDeletingShift(null)
-      setSelectedShift(null)
-      setNotice('Shift deleted.')
-      setRefreshKey((key) => key + 1)
-    } catch (err) {
-      setDeleteError(userFacingErrorMessage(err, DELETE_FAILED_MESSAGE))
-    } finally {
-      setIsDeleting(false)
-    }
+    setSelectedShift(null)
+    setNotice('Shift deleted.')
+    setRefreshKey((key) => key + 1)
   }
 
   const shownWeek = schedule?.weekStart
 
   return (
     <section className="schedule">
-      <header className="schedule__header">
-        <div className="schedule__heading">
-          <p className="schedule__eyebrow">On the line</p>
-          <h1 className="schedule__title">Schedule</h1>
-        </div>
-        <button
-          type="button"
-          className="schedule__create"
-          onClick={() => {
-            setNotice(null)
-            setIsCreateOpen(true)
-          }}
-        >
-          Create shift
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="On the line"
+        title="Schedule"
+        actionLabel="Create shift"
+        onAction={() => {
+          setNotice(null)
+          setIsCreateOpen(true)
+        }}
+      />
 
-      <Modal
-        open={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        title="Create shift"
-        eyebrow="Schedule"
-        dismissible={!isCreating}
-      >
-        <ShiftForm
-          onSuccess={handleCreated}
-          onCancel={() => setIsCreateOpen(false)}
-          onPendingChange={setIsCreating}
-        />
-      </Modal>
+      <ShiftFormModal open={isCreateOpen} onClose={() => setIsCreateOpen(false)} onSuccess={handleCreated} />
 
-      <Modal
+      <ShiftFormModal
+        shift={editingShift}
         open={editingShift !== null}
         onClose={() => setEditingShift(null)}
-        title="Edit shift"
-        eyebrow="Schedule"
-        dismissible={!isSaving}
-      >
-        {editingShift && (
-          <ShiftForm
-            shift={editingShift}
-            onSuccess={handleUpdated}
-            onCancel={() => setEditingShift(null)}
-            onPendingChange={setIsSaving}
-          />
-        )}
-      </Modal>
+        onSuccess={handleUpdated}
+      />
 
-      <Modal
-        open={selectedShift !== null}
+      <ShiftDetailsDialog
+        shift={selectedShift}
         onClose={() => setSelectedShift(null)}
-        title="Shift details"
-        eyebrow="Schedule"
-      >
-        {selectedShift && (
-          <ShiftDetailsModal
-            shift={selectedShift}
-            onEdit={openEdit}
-            onDeleteRequested={openDelete}
-            onChanged={handleShiftChanged}
-          />
-        )}
-      </Modal>
+        onEdit={openEdit}
+        onDeleteRequested={openDelete}
+        onChanged={handleShiftChanged}
+      />
 
-      <ActionDialog
-        open={deletingShift !== null}
-        title="Delete shift"
-        eyebrow="Schedule"
-        variant="delete"
-        confirmLabel="Delete"
-        pendingLabel="Deleting…"
-        pending={isDeleting}
-        error={deleteError}
-        onConfirm={confirmDelete}
-        onCancel={closeDelete}
-      >
-        {deletingShift && (
-          <p>
-            The shift on <strong>{formatDayHeading(deletingShift.date)}</strong> from{' '}
-            <strong>
-              {formatTime(deletingShift.startTime)} – {formatTime(deletingShift.endTime)}
-            </strong>{' '}
-            will be permanently removed.
-          </p>
-        )}
-      </ActionDialog>
+      <DeleteShiftDialog shift={deletingShift} onCancel={() => setDeletingShift(null)} onDeleted={handleDeleted} />
 
       <p className="schedule__notice" role="status">
         {notice}
