@@ -211,3 +211,72 @@ describe('ShiftForm', () => {
     expect(await screen.findByText("Couldn't create this shift. Please try again.")).toBeInTheDocument()
   })
 })
+
+describe('ShiftForm (edit)', () => {
+  function renderEditForm(shift: Shift = created) {
+    const user = userEvent.setup()
+    const onSuccess = vi.fn()
+    const onCancel = vi.fn()
+    const onPendingChange = vi.fn()
+    render(<ShiftForm shift={shift} onSuccess={onSuccess} onCancel={onCancel} onPendingChange={onPendingChange} />)
+    return { user, onSuccess, onCancel, onPendingChange }
+  }
+
+  const saveButton = () => screen.getByRole('button', { name: 'Save changes' })
+
+  it('prefills every field from the shift being edited', () => {
+    handleStaffList()
+    renderEditForm()
+
+    expect(screen.getByLabelText('Date')).toHaveValue('2030-01-07')
+    expect(screen.getByLabelText('Start')).toHaveValue('18:00')
+    expect(screen.getByLabelText('End')).toHaveValue('02:00')
+    expect(screen.getByLabelText('Role')).toHaveValue('Server')
+  })
+
+  it('preselects the current assignee once the staff list loads', async () => {
+    handleStaffList()
+    renderEditForm()
+
+    await waitFor(() => expect(assignee()).toBeEnabled())
+    expect(assignee()).toHaveValue('1')
+  })
+
+  it('saves changes with PUT and reports success', async () => {
+    handleStaffList()
+    const bodies: unknown[] = []
+    server.use(
+      http.put(apiUrl('/api/shifts/10'), async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ ...created, startTime: '19:00' })
+      }),
+    )
+    const { user, onSuccess } = renderEditForm()
+    await waitFor(() => expect(assignee()).toBeEnabled())
+
+    const start = screen.getByLabelText('Start')
+    await user.clear(start)
+    await user.type(start, '19:00')
+    await user.click(saveButton())
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ ...created, startTime: '19:00' }))
+    expect(bodies).toEqual([
+      { date: '2030-01-07', startTime: '19:00', endTime: '02:00', role: 'Server', assignedStaffId: 1 },
+    ])
+  })
+
+  it("shows the server's error on save", async () => {
+    handleStaffList()
+    server.use(
+      http.put(apiUrl('/api/shifts/10'), () =>
+        HttpResponse.json({ errors: ["This shift has already started and can't be changed."] }, { status: 400 }),
+      ),
+    )
+    const { user } = renderEditForm()
+    await waitFor(() => expect(assignee()).toBeEnabled())
+
+    await user.click(saveButton())
+
+    expect(await screen.findByText("This shift has already started and can't be changed.")).toBeInTheDocument()
+  })
+})

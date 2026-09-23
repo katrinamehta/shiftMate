@@ -3,13 +3,14 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { ApiError, userFacingErrorMessage } from '../api/client'
-import { createShift, type Shift } from '../api/shifts'
+import { createShift, updateShift, type Shift } from '../api/shifts'
 import { listStaff, type StaffMember } from '../api/staff'
 import { STAFF_ROLES, type StaffRole } from '../constants/staffRole'
 import { todayLocal } from '../lib/dates'
 import './ShiftForm.css'
 
 const CREATE_FAILED_MESSAGE = "Couldn't create this shift. Please try again."
+const UPDATE_FAILED_MESSAGE = "Couldn't save changes to this shift. Please try again."
 const STAFF_LOAD_FAILED_MESSAGE = "Couldn't load staff for this role."
 
 // Mirrors the server's own checks, so most mistakes are caught before a round
@@ -40,6 +41,8 @@ type ShiftFormInput = z.input<typeof shiftSchema>
 type ShiftFormValues = z.output<typeof shiftSchema>
 
 interface ShiftFormProps {
+  // The shift being edited; omit to create a new one.
+  shift?: Shift
   onSuccess: (shift: Shift) => void
   onCancel: () => void
   // Reports when the save request starts and settles, e.g. so a surrounding
@@ -47,9 +50,10 @@ interface ShiftFormProps {
   onPendingChange?: (pending: boolean) => void
 }
 
-export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormProps) {
+export function ShiftForm({ shift, onSuccess, onCancel, onPendingChange }: ShiftFormProps) {
   const idPrefix = useId()
   const [formError, setFormError] = useState<string | null>(null)
+  const isEdit = shift !== undefined
   // The last staff lookup, tagged with the role it was for, so a stale result
   // from a previously chosen role is never shown as the current one.
   const [lookup, setLookup] = useState<{ role: StaffRole; staff: StaffMember[]; error: string | null } | null>(
@@ -65,15 +69,24 @@ export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormPro
     formState: { errors, isSubmitting },
   } = useForm<ShiftFormInput, unknown, ShiftFormValues>({
     resolver: zodResolver(shiftSchema),
-    // role is left unset so the placeholder option shows until one is chosen.
-    defaultValues: { date: '', startTime: '', endTime: '', assignedStaffId: '' },
+    defaultValues: shift
+      ? {
+          date: shift.date,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          role: shift.role,
+          assignedStaffId: shift.assignedStaffId ? String(shift.assignedStaffId) : '',
+        }
+      : // role is left unset so the placeholder option shows until one is chosen.
+        { date: '', startTime: '', endTime: '', assignedStaffId: '' },
   })
 
   const [role, startTime, endTime] = useWatch({ control, name: ['role', 'startTime', 'endTime'] })
   const endsNextDay = startTime !== '' && endTime !== '' && endTime < startTime
 
   // Only staff whose role matches can take the shift — the server enforces the
-  // same rule — so the assignee list follows the chosen role.
+  // same rule — so the assignee list follows the chosen role. Runs on mount in
+  // edit mode too, since the role field starts pre-filled.
   useEffect(() => {
     if (!role) return
     const controller = new AbortController()
@@ -90,17 +103,26 @@ export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormPro
   const current = role && lookup?.role === role ? lookup : null
   const candidates = !role ? [] : (current?.staff ?? null)
 
+  // In edit mode, once staff loads, pre-select the assigned staff member so the
+  // field reflects the shift's current assignee.
+  useEffect(() => {
+    if (!isEdit || !candidates || candidates === null) return
+    if (shift.assignedStaffId) {
+      setValue('assignedStaffId', String(shift.assignedStaffId))
+    }
+  }, [candidates, isEdit, shift, setValue])
+
   async function submit(values: ShiftFormValues) {
     setFormError(null)
     onPendingChange?.(true)
     try {
-      onSuccess(await createShift(values))
+      onSuccess(await (shift ? updateShift(shift.id, values) : createShift(values)))
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError('assignedStaffId', { message: err.message }, { shouldFocus: true })
         return
       }
-      setFormError(userFacingErrorMessage(err, CREATE_FAILED_MESSAGE))
+      setFormError(userFacingErrorMessage(err, isEdit ? UPDATE_FAILED_MESSAGE : CREATE_FAILED_MESSAGE))
     } finally {
       // Explicit rather than an effect on isSubmitting: onSuccess usually
       // unmounts this form, and an effect wouldn't get to report false.
@@ -135,6 +157,14 @@ export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormPro
       : candidates?.length === 0
         ? `No active ${role.toLowerCase()}s yet.`
         : null
+
+  const submitLabel = isEdit
+    ? isSubmitting
+      ? 'Saving…'
+      : 'Save changes'
+    : isSubmitting
+      ? 'Creating…'
+      : 'Create shift'
 
   return (
     <form className="shift-form" onSubmit={handleSubmit(submit)} noValidate>
@@ -217,7 +247,7 @@ export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormPro
           Cancel
         </button>
         <button type="submit" className="shift-form__submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating…' : 'Create shift'}
+          {submitLabel}
         </button>
       </div>
     </form>
