@@ -1,0 +1,16 @@
+.schedule__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.schedule__week {
+  flex: 1;
+  min-width: 160px;
+  min-height: 1.5em;
+  font-size: 22px;
+  order: -1;
+}

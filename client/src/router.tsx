@@ -4,6 +4,7 @@ import { RequireRole } from './routes/RequireRole'
 import { AppLayout } from './layouts/AppLayout'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { SchedulePage } from './pages/SchedulePage'
 import { UsersPage } from './pages/UsersPage'
 
 export const router = createBrowserRouter([
@@ -17,7 +18,10 @@ export const router = createBrowserRouter([
           { index: true, Component: HomePage },
           {
             element: <RequireRole role="Admin" />,
-            children: [{ path: 'users', Component: UsersPage }],
+            children: [
+              { path: 'schedule', Component: SchedulePage },
+              { path: 'users', Component: UsersPage },
+            ],
           },
         ],
       },

@@ -14,6 +14,9 @@ export function NavBar() {
       <span className="navbar__brand">ShiftMate</span>
       {user.roles.includes('Admin') && (
         <nav className="navbar__links">
+          <NavLink to="/schedule" className="navbar__link">
+            Schedule
+          </NavLink>
           <NavLink to="/users" className="navbar__link">
             Users
           </NavLink>

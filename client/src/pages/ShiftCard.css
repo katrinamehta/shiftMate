@@ -1,0 +1,56 @@
+/* Styled like a punched time card: a colored edge marks whether it's staffed. */
+.shift-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--char);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.shift-card--unassigned {
+  border-left-color: var(--flame);
+  border-left-style: dashed;
+}
+
+.shift-card__time {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.shift-card__next-day {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--flame);
+  text-decoration: none;
+  vertical-align: super;
+}
+
+.shift-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.shift-card__role {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.shift-card__assignee {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shift-card__unassigned {
+  font-style: italic;
+  color: var(--flame);
+}
