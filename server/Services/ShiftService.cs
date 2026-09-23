@@ -133,6 +133,105 @@ public class ShiftService(AppDbContext db, IOptions<RestaurantOptions> restauran
         return CreateShiftResult.Success(ToResponse(shift));
     }
 
+    public async Task<ShiftMutationResult> UpdateShiftAsync(int id, CreateShiftRequest request)
+    {
+        var shift = await db.Shifts.SingleOrDefaultAsync(s => s.Id == id);
+        if (shift is null)
+        {
+            return ShiftMutationResult.NotFound();
+        }
+        if (shift.StartTime <= DateTime.UtcNow)
+        {
+            return ShiftMutationResult.AlreadyStarted();
+        }
+
+        if (!DateOnly.TryParseExact(request.Date, DateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date))
+        {
+            return ShiftMutationResult.Failed("Date must be in the format YYYY-MM-DD.");
+        }
+
+        if (!TimeOnly.TryParseExact(request.StartTime, TimeFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var startTime)
+            || !TimeOnly.TryParseExact(request.EndTime, TimeFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var endTime))
+        {
+            return ShiftMutationResult.Failed("Start and end times must be in the format HH:mm.");
+        }
+
+        if (!Enum.TryParse<StaffRole>(request.Role, ignoreCase: true, out var role))
+        {
+            return ShiftMutationResult.Failed("Role must be one of: Server, Cook, Manager.");
+        }
+
+        if (endTime == startTime)
+        {
+            return ShiftMutationResult.Failed("End time must be different from the start time.");
+        }
+
+        // An end time earlier than the start is a closing shift that runs past midnight.
+        var endDate = endTime < startTime ? date.AddDays(1) : date;
+
+        if (IsInvalidLocalTime(date, startTime) || IsInvalidLocalTime(endDate, endTime))
+        {
+            return ShiftMutationResult.Failed(
+                "That time doesn't exist on this date because of the daylight saving change.");
+        }
+
+        var startUtc = ToUtc(date, startTime);
+        var endUtc = ToUtc(endDate, endTime);
+
+        if (startUtc <= DateTime.UtcNow)
+        {
+            return ShiftMutationResult.Failed("Shifts can't be created in the past.");
+        }
+
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        Staff? assignee = null;
+        if (request.AssignedStaffId is { } staffId)
+        {
+            // Locking the staff row serializes concurrent assignments to the same
+            // person, so two overlapping shifts can't both pass the overlap check
+            // below. Not composed further, so EF runs the SQL as written.
+            assignee = (await db.Staff
+                    .FromSql($"SELECT * FROM \"Staff\" WHERE \"Id\" = {staffId} FOR UPDATE")
+                    .ToListAsync())
+                .SingleOrDefault();
+
+            if (assignee is not { IsActive: true })
+            {
+                return ShiftMutationResult.Failed("Staff member not found.");
+            }
+
+            if (assignee.Role != role)
+            {
+                return ShiftMutationResult.Failed(
+                    $"{assignee.Name} is a {assignee.Role}, but this shift needs a {role}.");
+            }
+
+            // Excludes this same shift from the overlap check, so keeping (or
+            // changing) its own time range doesn't conflict with itself.
+            var overlaps = await db.Shifts.AnyAsync(s =>
+                s.Id != id && s.AssignedStaffId == staffId && s.StartTime < endUtc && s.EndTime > startUtc);
+            if (overlaps)
+            {
+                return ShiftMutationResult.Overlap(assignee.Name);
+            }
+        }
+
+        shift.StartTime = startUtc;
+        shift.EndTime = endUtc;
+        shift.RequiredRole = role;
+        shift.AssignedStaffId = assignee?.Id;
+        shift.AssignedStaff = assignee;
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return ShiftMutationResult.Success(ToResponse(shift));
+    }
+
     private ShiftResponse ToResponse(Shift shift)
     {
         var start = TimeZoneInfo.ConvertTimeFromUtc(shift.StartTime, timeZone);
