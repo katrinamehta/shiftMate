@@ -40,3 +40,20 @@ export interface CreateShiftInput {
 export function createShift(input: CreateShiftInput): Promise<Shift> {
   return apiRequest<Shift>('/api/shifts', { method: 'POST', data: input })
 }
+
+export function updateShift(id: number, input: CreateShiftInput): Promise<Shift> {
+  return apiRequest<Shift>(`/api/shifts/${id}`, { method: 'PUT', data: input })
+}
+
+// 204 No Content, so apiRequest resolves to undefined.
+export function deleteShift(id: number): Promise<void> {
+  return apiRequest<void>(`/api/shifts/${id}`, { method: 'DELETE' })
+}
+
+export function assignShift(id: number, staffId: number): Promise<Shift> {
+  return apiRequest<Shift>(`/api/shifts/${id}/assign`, { method: 'POST', data: { staffId } })
+}
+
+export function unassignShift(id: number): Promise<Shift> {
+  return apiRequest<Shift>(`/api/shifts/${id}/unassign`, { method: 'POST' })
+}

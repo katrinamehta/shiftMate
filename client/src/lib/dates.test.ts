@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { addDays, formatDayHeading, formatShortDate, formatTime, weekDays } from './dates'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays, formatDayHeading, formatShortDate, formatTime, isPast, weekDays } from './dates'
 
 describe('addDays', () => {
   it.each([
@@ -47,4 +47,35 @@ describe('formatTime', () => {
     ['18:00', '6:00 PM'],
     ['23:59', '11:59 PM'],
   ])('formats %s as %s', (time, expected) => expect(formatTime(time)).toBe(expected))
+})
+
+describe('isPast', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 8, 23, 12, 0)) // Sep 23, 2026, 12:00 local
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is false for a time later today', () => {
+    expect(isPast('2026-09-23', '13:00')).toBe(false)
+  })
+
+  it('is true for a time earlier today', () => {
+    expect(isPast('2026-09-23', '11:00')).toBe(true)
+  })
+
+  it('is true for the current minute', () => {
+    expect(isPast('2026-09-23', '12:00')).toBe(true)
+  })
+
+  it('is false for a future date', () => {
+    expect(isPast('2026-09-24', '00:00')).toBe(false)
+  })
+
+  it('is true for a past date', () => {
+    expect(isPast('2026-09-22', '23:59')).toBe(true)
+  })
 })

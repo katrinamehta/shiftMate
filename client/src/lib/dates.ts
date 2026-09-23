@@ -52,3 +52,13 @@ export function todayLocal(): string {
   const day = String(now.getDate()).padStart(2, '0')
   return `${now.getFullYear()}-${month}-${day}`
 }
+
+// Best-effort "has this already started" check using the browser's own clock —
+// the client doesn't know the restaurant's timezone offset, so (like
+// todayLocal()) this treats the shift's date/time as browser-local. It only
+// decides which action buttons to show; the server is still the source of truth.
+export function isPast(date: string, time: string): boolean {
+  const [year, month, day] = date.split('-').map(Number)
+  const [hours, minutes] = time.split(':').map(Number)
+  return new Date(year, month - 1, day, hours, minutes).getTime() <= Date.now()
+}
