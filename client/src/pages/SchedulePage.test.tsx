@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Shift, WeekSchedule } from '../api/shifts'
+import { AuthContext, type AuthContextValue } from '../auth/AuthContext'
 import { apiUrl, server } from '../test/server'
 import { SchedulePage } from './SchedulePage'
 
@@ -30,6 +31,14 @@ const prep: Shift = {
   status: 'Unassigned',
 }
 
+// /schedule is Admin-only at the route level (see client/src/router.tsx), so
+// every real visitor here is an Admin.
+const admin: AuthContextValue = {
+  user: { email: 'admin@example.com', staffName: 'Admin', roles: ['Admin'] },
+  login: vi.fn(),
+  logout: vi.fn(),
+}
+
 // Serves GET /api/shifts and records each weekStart asked for. The tests only
 // ever send Mondays, so the server's snap-to-Monday isn't modelled; no
 // weekStart means the current week.
@@ -48,7 +57,11 @@ function handleWeeks(weeks: Record<string, Shift[]>, current = '2026-09-21') {
 
 function renderPage() {
   const user = userEvent.setup()
-  render(<SchedulePage />)
+  render(
+    <AuthContext.Provider value={admin}>
+      <SchedulePage />
+    </AuthContext.Provider>,
+  )
   return { user }
 }
 
@@ -114,5 +127,98 @@ describe('SchedulePage', () => {
     await user.click(screen.getByRole('button', { name: 'Create shift' }))
 
     expect(screen.getByRole('dialog', { name: 'Create shift' })).toBeInTheDocument()
+  })
+
+  it('opens shift details when a card is clicked', async () => {
+    handleWeeks({ '2026-09-21': [closing] })
+    const { user } = renderPage()
+    await screen.findByRole('heading', { name: 'Week of Sep 21' })
+
+    await user.click(within(day('Wed, Sep 23')).getByRole('button'))
+
+    const dialog = screen.getByRole('dialog', { name: 'Shift details' })
+    expect(within(dialog).getByText('Jordan Lee')).toBeInTheDocument()
+  })
+
+  it('closes shift details on a backdrop click without changing the shown week', async () => {
+    handleWeeks({ '2026-09-21': [closing] })
+    const { user } = renderPage()
+    await screen.findByRole('heading', { name: 'Week of Sep 21' })
+    await user.click(within(day('Wed, Sep 23')).getByRole('button'))
+    const dialog = screen.getByRole('dialog', { name: 'Shift details' })
+
+    // Backdrop clicks land on the <dialog> element itself.
+    await user.click(dialog)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Week of Sep 21' })).toBeInTheDocument()
+  })
+
+  it('opens the edit form prefilled from shift details, closing the details modal', async () => {
+    handleWeeks({ '2026-09-21': [closing] })
+    const { user } = renderPage()
+    await screen.findByRole('heading', { name: 'Week of Sep 21' })
+    await user.click(within(day('Wed, Sep 23')).getByRole('button'))
+    const details = screen.getByRole('dialog', { name: 'Shift details' })
+
+    await user.click(within(details).getByRole('button', { name: 'Edit' }))
+
+    expect(screen.queryByRole('dialog', { name: 'Shift details' })).not.toBeInTheDocument()
+    const editDialog = screen.getByRole('dialog', { name: 'Edit shift' })
+    expect(within(editDialog).getByLabelText('Date')).toHaveValue('2026-09-23')
+  })
+
+  it('deletes a shift through the details modal, shows a notice, and refetches', async () => {
+    const { requested } = handleWeeks({ '2026-09-21': [closing] })
+    server.use(http.delete(apiUrl('/api/shifts/1'), () => new HttpResponse(null, { status: 204 })))
+    const { user } = renderPage()
+    await screen.findByRole('heading', { name: 'Week of Sep 21' })
+    await user.click(within(day('Wed, Sep 23')).getByRole('button'))
+    const details = screen.getByRole('dialog', { name: 'Shift details' })
+
+    await user.click(within(details).getByRole('button', { name: 'Delete' }))
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete shift' })
+    await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Shift deleted.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(requested.length).toBe(2))
+  })
+
+  it('keeps shift details open and refetches after assigning', async () => {
+    const { requested } = handleWeeks({ '2026-09-21': [prep] })
+    server.use(
+      http.get(apiUrl('/api/staff'), () =>
+        HttpResponse.json([
+          {
+            id: 3,
+            name: 'Sam Rivera',
+            email: 'sam@example.com',
+            role: 'Cook',
+            phoneNumber: '+14165550103',
+            isActive: true,
+            isAdmin: false,
+          },
+        ]),
+      ),
+    )
+    server.use(
+      http.post(apiUrl('/api/shifts/2/assign'), () =>
+        HttpResponse.json({ ...prep, assignedStaffId: 3, assignedStaffName: 'Sam Rivera', status: 'Assigned' }),
+      ),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('heading', { name: 'Week of Sep 21' })
+    await user.click(within(day('Fri, Sep 25')).getByRole('button'))
+    const details = screen.getByRole('dialog', { name: 'Shift details' })
+
+    await user.click(within(details).getByRole('button', { name: 'Assign' }))
+    await waitFor(() => expect(within(details).getByLabelText('Assign to')).toBeEnabled())
+    await user.selectOptions(within(details).getByLabelText('Assign to'), 'Sam Rivera')
+    await user.click(within(details).getByRole('button', { name: 'Assign' }))
+
+    await waitFor(() => expect(within(details).getByText('Sam Rivera')).toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'Shift details' })).toBeInTheDocument()
+    await waitFor(() => expect(requested.length).toBe(2))
   })
 })
