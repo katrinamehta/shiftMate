@@ -242,6 +242,18 @@ describe('ShiftForm (edit)', () => {
     expect(assignee()).toHaveValue('1')
   })
 
+  it('does not restore the original assignee after switching to a different role', async () => {
+    handleStaffList()
+    const { user } = renderEditForm()
+    await waitFor(() => expect(assignee()).toBeEnabled())
+    expect(assignee()).toHaveValue('1')
+
+    await user.selectOptions(screen.getByLabelText('Role'), 'Cook')
+    await waitFor(() => expect(assignee()).toBeEnabled())
+
+    expect(assignee()).toHaveValue('')
+  })
+
   it('saves changes with PUT and reports success', async () => {
     handleStaffList()
     const bodies: unknown[] = []
