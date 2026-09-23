@@ -1,48 +1,40 @@
 import { useEffect, useState } from 'react'
 import { userFacingErrorMessage } from '../api/client'
-import { listStaff, type StaffMember, type StaffRole } from '../api/staff'
+import { listStaff, type StaffMember } from '../api/staff'
 import { DeactivateIcon } from '../components/DeactivateIcon'
 import { PencilIcon } from '../components/PencilIcon'
 import { formatPhoneNumber } from '../lib/phone'
 import './StaffTable.css'
 
-const SEARCH_DEBOUNCE_MS = 250
 const LOAD_FAILED_MESSAGE = "Couldn't load staff. Please try again."
 
 interface StaffTableProps {
-  search: string
-  role: StaffRole | ''
-  // Bump to refetch with unchanged filters, e.g. after a staff member is added.
+  // Bump to refetch, e.g. after a staff member is added.
   refreshKey: number
   onEdit: (member: StaffMember) => void
   onDeactivate: (member: StaffMember) => void
 }
 
-export function StaffTable({ search, role, refreshKey, onEdit, onDeactivate }: StaffTableProps) {
+export function StaffTable({ refreshKey, onEdit, onDeactivate }: StaffTableProps) {
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Bumped by "Try again" to re-run the fetch effect with unchanged filters.
+  // Bumped by "Try again" to re-run the fetch effect.
   const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    const timer = setTimeout(() => {
-      listStaff({ search, role }, controller.signal)
-        .then((result) => {
-          setStaff(result)
-          setError(null)
-        })
-        .catch((err: unknown) => {
-          if (controller.signal.aborted) return
-          setError(userFacingErrorMessage(err, LOAD_FAILED_MESSAGE))
-        })
-    }, SEARCH_DEBOUNCE_MS)
+    listStaff({ signal: controller.signal })
+      .then((result) => {
+        setStaff(result)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return
+        setError(userFacingErrorMessage(err, LOAD_FAILED_MESSAGE))
+      })
 
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [search, role, refreshKey, retryKey])
+    return () => controller.abort()
+  }, [refreshKey, retryKey])
 
   const retry = () => {
     setError(null)
@@ -66,12 +58,7 @@ export function StaffTable({ search, role, refreshKey, onEdit, onDeactivate }: S
   }
 
   if (staff.length === 0) {
-    const isFiltered = search.trim() !== '' || role !== ''
-    return (
-      <p className="staff-table__message">
-        {isFiltered ? 'No staff match these filters.' : 'No staff members yet.'}
-      </p>
-    )
+    return <p className="staff-table__message">No staff members yet.</p>
   }
 
   return (

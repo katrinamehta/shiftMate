@@ -76,7 +76,7 @@ export function ShiftForm({ onSuccess, onCancel, onPendingChange }: ShiftFormPro
   useEffect(() => {
     if (!role) return
     const controller = new AbortController()
-    listStaff({ role }, controller.signal)
+    listStaff({ role, signal: controller.signal })
       .then((staff) => setLookup({ role, staff, error: null }))
       .catch((err: unknown) => {
         if (controller.signal.aborted) return

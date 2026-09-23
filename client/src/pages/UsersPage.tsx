@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { userFacingErrorMessage } from '../api/client'
-import { deactivateStaff, STAFF_ROLES, type StaffMember, type StaffRole } from '../api/staff'
+import { deactivateStaff, type StaffMember } from '../api/staff'
 import { ActionDialog } from '../components/ActionDialog'
 import { Modal } from '../components/Modal'
 import { StaffForm } from './StaffForm'
@@ -10,8 +10,6 @@ import './UsersPage.css'
 const DEACTIVATE_FAILED_MESSAGE = "Couldn't deactivate this staff member. Please try again."
 
 export function UsersPage() {
-  const [search, setSearch] = useState('')
-  const [role, setRole] = useState<StaffRole | ''>('')
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [editing, setEditing] = useState<StaffMember | null>(null)
@@ -20,7 +18,7 @@ export function UsersPage() {
   const [isDeactivating, setIsDeactivating] = useState(false)
   const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  // Bumped after a create, edit or deactivation so the table refetches with the current filters.
+  // Bumped after a create, edit or deactivation so the table refetches.
   const [refreshKey, setRefreshKey] = useState(0)
 
   const handleCreated = (member: StaffMember) => {
@@ -139,37 +137,7 @@ export function UsersPage() {
         {notice}
       </p>
 
-      <div className="staff__filters" role="search">
-        <label className="staff__field staff__field--search">
-          Search by name
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="e.g. Jordan"
-            autoComplete="off"
-          />
-        </label>
-        <label className="staff__field">
-          Role
-          <select value={role} onChange={(e) => setRole(e.target.value as StaffRole | '')}>
-            <option value="">All roles</option>
-            {STAFF_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <StaffTable
-        search={search}
-        role={role}
-        refreshKey={refreshKey}
-        onEdit={openEdit}
-        onDeactivate={openDeactivate}
-      />
+      <StaffTable refreshKey={refreshKey} onEdit={openEdit} onDeactivate={openDeactivate} />
     </section>
   )
 }

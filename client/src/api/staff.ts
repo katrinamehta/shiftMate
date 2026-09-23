@@ -14,15 +14,16 @@ export interface StaffMember {
   isAdmin: boolean
 }
 
-export interface StaffListFilters {
-  search?: string
-  role?: StaffRole | ''
+interface ListStaffOptions {
+  // Narrows the roster to staff of that job title — used by the shift form's
+  // assignee picker, which only offers staff whose role matches the shift.
+  role?: StaffRole
+  signal?: AbortSignal
 }
 
-export function listStaff(filters: StaffListFilters, signal?: AbortSignal): Promise<StaffMember[]> {
-  const search = filters.search?.trim()
+export function listStaff({ role, signal }: ListStaffOptions = {}): Promise<StaffMember[]> {
   return apiRequest<StaffMember[]>('/api/staff', {
-    params: { search: search || undefined, role: filters.role || undefined },
+    params: { role: role || undefined },
     signal,
   })
 }

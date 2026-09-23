@@ -49,64 +49,6 @@ function renderPage() {
 }
 
 describe('UsersPage', () => {
-  it('shows a no-matches message when filters return nothing', async () => {
-    handleStaffList((params) => HttpResponse.json(params.has('role') ? [] : [jordan]))
-    const { user } = renderPage()
-    await screen.findByRole('table')
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'Manager')
-
-    expect(await screen.findByText('No staff match these filters.')).toBeInTheDocument()
-  })
-
-  it('debounces search input into a single request with the trimmed final value', async () => {
-    const { queries } = handleStaffList(() => HttpResponse.json([jordan]))
-    const { user } = renderPage()
-    await screen.findByRole('table')
-
-    await user.type(screen.getByRole('searchbox', { name: 'Search by name' }), '  Jor ')
-
-    await waitFor(() => expect(queries()).toEqual(['', 'search=Jor']))
-  })
-
-  it('refetches with the selected role', async () => {
-    const { queries } = handleStaffList((params) =>
-      HttpResponse.json(params.get('role') === 'Cook' ? [sam] : [jordan, sam]),
-    )
-    const { user } = renderPage()
-    await screen.findByRole('cell', { name: 'Jordan Lee' })
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'Cook')
-
-    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Jordan Lee' })).not.toBeInTheDocument())
-    expect(screen.getByRole('cell', { name: 'Sam Rivera' })).toBeInTheDocument()
-    expect(queries()).toEqual(['', 'role=Cook'])
-  })
-
-  it('ignores a stale response that arrives after the filters changed', async () => {
-    let releaseFirstResponse!: () => void
-    const firstResponseGate = new Promise<void>((resolve) => {
-      releaseFirstResponse = resolve
-    })
-    const { requests } = handleStaffList(async (params) => {
-      if (params.get('role') === 'Cook') return HttpResponse.json([sam])
-      await firstResponseGate
-      return HttpResponse.json([jordan])
-    })
-    const { user } = renderPage()
-    // Wait out the debounce so the first request is genuinely in flight.
-    await waitFor(() => expect(requests).toHaveLength(1))
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'Cook')
-    await screen.findByRole('cell', { name: 'Sam Rivera' })
-
-    releaseFirstResponse()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-
-    expect(screen.queryByRole('cell', { name: 'Jordan Lee' })).not.toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'Sam Rivera' })).toBeInTheDocument()
-  })
-
   it('opens the add staff dialog when Add staff is clicked', async () => {
     handleStaffList(() => HttpResponse.json([jordan]))
     const { user } = renderPage()

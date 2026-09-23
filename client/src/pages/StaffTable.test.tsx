@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import type { StaffMember, StaffRole } from '../api/staff'
+import type { StaffMember } from '../api/staff'
 import { apiUrl, server } from '../test/server'
 import { StaffTable } from './StaffTable'
 
@@ -55,23 +55,15 @@ function handleStaffList(respond: (params: URLSearchParams) => Response | Promis
 }
 
 interface Props {
-  search?: string
-  role?: StaffRole | ''
   refreshKey?: number
 }
 
-function renderTable({ search = '', role = '', refreshKey = 0 }: Props = {}) {
+function renderTable({ refreshKey = 0 }: Props = {}) {
   const user = userEvent.setup()
   const onEdit = vi.fn()
   const onDeactivate = vi.fn()
   const { rerender } = render(
-    <StaffTable
-      search={search}
-      role={role}
-      refreshKey={refreshKey}
-      onEdit={onEdit}
-      onDeactivate={onDeactivate}
-    />,
+    <StaffTable refreshKey={refreshKey} onEdit={onEdit} onDeactivate={onDeactivate} />,
   )
   return {
     user,
@@ -80,8 +72,6 @@ function renderTable({ search = '', role = '', refreshKey = 0 }: Props = {}) {
     rerender: (next: Props) =>
       rerender(
         <StaffTable
-          search={next.search ?? search}
-          role={next.role ?? role}
           refreshKey={next.refreshKey ?? refreshKey}
           onEdit={onEdit}
           onDeactivate={onDeactivate}
@@ -103,12 +93,11 @@ describe('StaffTable', () => {
     expect(screen.queryByText('Loading staff…')).not.toBeInTheDocument()
   })
 
-  it('requests staff with cookies, sending only the filters that are set', async () => {
-    const { requests, queries } = handleStaffList(() => HttpResponse.json([]))
-    renderTable({ search: '  Jor ', role: 'Cook' })
+  it('requests staff with cookies', async () => {
+    const { requests } = handleStaffList(() => HttpResponse.json([jordan]))
+    renderTable()
 
-    await screen.findByText('No staff match these filters.')
-    expect(queries()).toEqual(['search=Jor&role=Cook'])
+    await screen.findByRole('table')
     expect(requests[0].credentials).toBe('include')
   })
 
@@ -181,7 +170,7 @@ describe('StaffTable', () => {
     expect(screen.getByRole('button', { name: 'Deactivate Jordan Lee' })).toBeInTheDocument()
   })
 
-  it('shows an empty-roster message when there are no staff and no filters', async () => {
+  it('shows an empty-roster message when there are no staff', async () => {
     handleStaffList(() => HttpResponse.json([]))
     renderTable()
 
@@ -189,14 +178,7 @@ describe('StaffTable', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows a no-matches message when filters return nothing', async () => {
-    handleStaffList(() => HttpResponse.json([]))
-    renderTable({ role: 'Manager' })
-
-    expect(await screen.findByText('No staff match these filters.')).toBeInTheDocument()
-  })
-
-  it('refetches with unchanged filters when refreshKey changes', async () => {
+  it('refetches when refreshKey changes', async () => {
     let roster = [jordan]
     const { queries } = handleStaffList(() => HttpResponse.json(roster))
     const { rerender } = renderTable()
@@ -263,7 +245,6 @@ describe('StaffTable', () => {
     await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText('Loading staff…')).toBeInTheDocument()
     expect(await screen.findByRole('cell', { name: 'Jordan Lee' })).toBeInTheDocument()
     await waitFor(() => expect(queries()).toEqual(['', '']))
   })

@@ -13,11 +13,11 @@ public class StaffController(StaffService staffService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery] string? search, [FromQuery] string? role, CancellationToken cancellationToken)
+        [FromQuery] string? role, CancellationToken cancellationToken)
     {
         // Bound to HttpContext.RequestAborted, so the query is cancelled when the
-        // client aborts (e.g. the Staff page superseding a search as the user types).
-        var staff = await staffService.ListStaffAsync(search, role, cancellationToken);
+        // client aborts (e.g. the shift form superseding a lookup as the role changes).
+        var staff = await staffService.ListStaffAsync(role, cancellationToken);
         return staff is null
             ? BadRequest(new { error = "Role must be one of: Server, Cook, Manager." })
             : Ok(staff);

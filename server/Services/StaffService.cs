@@ -14,7 +14,7 @@ public class StaffService(
     // Returns null when roleFilter isn't a valid StaffRole name, so the caller
     // can reject the request rather than silently ignoring the filter.
     public async Task<List<StaffResponse>?> ListStaffAsync(
-        string? search, string? roleFilter, CancellationToken cancellationToken = default)
+        string? roleFilter, CancellationToken cancellationToken = default)
     {
         // Deactivated staff are soft-deleted: kept for their past shifts, but
         // never listed.
@@ -27,14 +27,6 @@ public class StaffService(
                 return null;
             }
             query = query.Where(s => s.Role == role);
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            // Contains translates to a parameterized strpos/LIKE with wildcards
-            // escaped, so user input like "%" or "_" matches literally.
-            var term = search.Trim().ToLower();
-            query = query.Where(s => s.Name.ToLower().Contains(term));
         }
 
         var adminIds = (await userManager.GetUsersInRoleAsync(nameof(Role.Admin)))
