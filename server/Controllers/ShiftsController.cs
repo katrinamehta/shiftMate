@@ -76,4 +76,42 @@ public class ShiftsController(ShiftService shiftService) : ControllerBase
         }
         return BadRequest(new { error = "This shift has already started and can't be changed." });
     }
+
+    [HttpPost("{id:int}/assign")]
+    public async Task<IActionResult> Assign(int id, [FromBody] AssignShiftRequest request)
+    {
+        var result = await shiftService.AssignShiftAsync(id, request.StaffId);
+        if (result.Succeeded)
+        {
+            return Ok(result.Shift);
+        }
+        if (result.ShiftNotFound)
+        {
+            return NotFound(new { error = "Shift not found." });
+        }
+        if (result.ShiftAlreadyStarted)
+        {
+            return BadRequest(new { error = "This shift has already started and can't be changed." });
+        }
+        if (result.OverlappingStaffName is { } name)
+        {
+            return Conflict(new { error = $"{name} already has a shift that overlaps this time." });
+        }
+        return BadRequest(new { errors = result.Errors });
+    }
+
+    [HttpPost("{id:int}/unassign")]
+    public async Task<IActionResult> Unassign(int id)
+    {
+        var result = await shiftService.UnassignShiftAsync(id);
+        if (result.Succeeded)
+        {
+            return Ok(result.Shift);
+        }
+        if (result.ShiftNotFound)
+        {
+            return NotFound(new { error = "Shift not found." });
+        }
+        return BadRequest(new { error = "This shift has already started and can't be changed." });
+    }
 }

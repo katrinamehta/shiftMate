@@ -252,6 +252,73 @@ public class ShiftService(AppDbContext db, IOptions<RestaurantOptions> restauran
         return ShiftActionResult.Success();
     }
 
+    public async Task<ShiftMutationResult> AssignShiftAsync(int id, int staffId)
+    {
+        var shift = await db.Shifts.SingleOrDefaultAsync(s => s.Id == id);
+        if (shift is null)
+        {
+            return ShiftMutationResult.NotFound();
+        }
+        if (shift.StartTime <= DateTime.UtcNow)
+        {
+            return ShiftMutationResult.AlreadyStarted();
+        }
+
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        // Same row-locking reasoning as CreateShiftAsync/UpdateShiftAsync.
+        var assignee = (await db.Staff
+                .FromSql($"SELECT * FROM \"Staff\" WHERE \"Id\" = {staffId} FOR UPDATE")
+                .ToListAsync())
+            .SingleOrDefault();
+
+        if (assignee is not { IsActive: true })
+        {
+            return ShiftMutationResult.Failed("Staff member not found.");
+        }
+
+        if (assignee.Role != shift.RequiredRole)
+        {
+            return ShiftMutationResult.Failed(
+                $"{assignee.Name} is a {assignee.Role}, but this shift needs a {shift.RequiredRole}.");
+        }
+
+        var overlaps = await db.Shifts.AnyAsync(s =>
+            s.Id != id && s.AssignedStaffId == staffId
+            && s.StartTime < shift.EndTime && s.EndTime > shift.StartTime);
+        if (overlaps)
+        {
+            return ShiftMutationResult.Overlap(assignee.Name);
+        }
+
+        shift.AssignedStaffId = assignee.Id;
+        shift.AssignedStaff = assignee;
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return ShiftMutationResult.Success(ToResponse(shift));
+    }
+
+    public async Task<ShiftActionResult> UnassignShiftAsync(int id)
+    {
+        var shift = await db.Shifts.SingleOrDefaultAsync(s => s.Id == id);
+        if (shift is null)
+        {
+            return ShiftActionResult.NotFound();
+        }
+        if (shift.StartTime <= DateTime.UtcNow)
+        {
+            return ShiftActionResult.AlreadyStarted();
+        }
+
+        shift.AssignedStaffId = null;
+        shift.AssignedStaff = null;
+        await db.SaveChangesAsync();
+
+        return ShiftActionResult.Success(ToResponse(shift));
+    }
+
     private ShiftResponse ToResponse(Shift shift)
     {
         var start = TimeZoneInfo.ConvertTimeFromUtc(shift.StartTime, timeZone);
