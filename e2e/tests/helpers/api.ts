@@ -41,12 +41,30 @@ export function createStaff(ctx: APIRequestContext, persona: Persona) {
   })
 }
 
+// Shape of GET /api/staff entries (server/Models/StaffResponse.cs).
+export interface StaffMember {
+  id: number
+  name: string
+  email: string
+  role: Persona['staffRole']
+  phoneNumber: string
+  isActive: boolean
+  isAdmin: boolean
+}
+
+// The active staff member with `email`, or undefined. Looks up by email rather
+// than searching by name, so it still finds a member whose name a spec changed.
+// `adminCtx` must be signed in as the Admin.
+export async function findStaff(adminCtx: APIRequestContext, email: string): Promise<StaffMember | undefined> {
+  const list = await adminCtx.get(ENDPOINTS.staff)
+  if (!list.ok()) throw new Error(`findStaff: GET /api/staff returned ${list.status()}`)
+  return ((await list.json()) as StaffMember[]).find((s) => s.email === email)
+}
+
 // Deactivates `persona` through the real endpoint. `adminCtx` must be signed in
 // as the Admin.
 export async function deactivateStaff(adminCtx: APIRequestContext, persona: Persona) {
-  const list = await adminCtx.get(ENDPOINTS.staff, { params: { search: persona.name } })
-  const staff = (await list.json()) as { id: number; email: string }[]
-  const member = staff.find((s) => s.email === persona.email)
+  const member = await findStaff(adminCtx, persona.email)
   if (!member) throw new Error(`deactivateStaff: ${persona.email} is not an active staff member`)
   return adminCtx.post(`${ENDPOINTS.staff}/${member.id}/deactivate`)
 }

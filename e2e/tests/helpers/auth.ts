@@ -93,6 +93,19 @@ export const PERSONAS = {
   roleChange: { email: 'e2e.role-change@shiftmate.com', password: 'Password123!', name: 'E2E Role Change', staffRole: 'Manager' },
 } as const satisfies Record<string, Persona>
 
+// A throwaway account with a unique name and email, for specs that create,
+// edit or deactivate staff and must never touch a shared persona. Not created
+// by global setup — the spec creates it (UI or api.ts createStaff) itself.
+export function uniquePersona(label: string, staffRole: Persona['staffRole'] = 'Server'): Persona {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+  return {
+    email: `e2e.${label}.${id}@shiftmate.com`,
+    password: 'Password123!',
+    name: `E2E ${label} ${id}`,
+    staffRole,
+  }
+}
+
 // What the login endpoint returns for a persona (every persona is an Employee).
 export function authUserFor(persona: Persona): AuthUser {
   return { email: persona.email, staffName: persona.name, roles: ['Employee'] }
