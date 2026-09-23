@@ -103,15 +103,20 @@ export function ShiftForm({ shift, onSuccess, onCancel, onPendingChange }: Shift
   const current = role && lookup?.role === role ? lookup : null
   const candidates = !role ? [] : (current?.staff ?? null)
 
-  // Preselects the shift's current assignee once its role's staff list loads.
+  // Preselects the shift's current assignee once its role's staff list loads
+  // — or clears the field if that assignee is no longer valid for the role
+  // (e.g. their StaffRole changed since this shift was assigned; editing a
+  // staff member's role doesn't unassign their existing future shifts).
   // Guarded on the role still matching the shift's original role so that
   // changing the role away (which already clears assignedStaffId via the
   // Role select's onChange) is never silently undone by this effect firing
   // again once the new role's staff list resolves. Switching back to the
-  // original role re-applies the original assignee, which is intended.
+  // original role re-applies the original assignee (or clears it again if
+  // they're still not a valid candidate), which is intended.
   useEffect(() => {
-    if (!isEdit || !shift.assignedStaffId || role !== shift.role || !candidates) return
-    setValue('assignedStaffId', String(shift.assignedStaffId))
+    if (!isEdit || role !== shift.role || !candidates) return
+    const stillValid = shift.assignedStaffId !== null && candidates.some((member) => member.id === shift.assignedStaffId)
+    setValue('assignedStaffId', stillValid ? String(shift.assignedStaffId) : '')
   }, [isEdit, shift, role, candidates, setValue])
 
   async function submit(values: ShiftFormValues) {

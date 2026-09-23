@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Shift, WeekSchedule } from '../api/shifts'
 import { AuthContext, type AuthContextValue } from '../auth/AuthContext'
 import { apiUrl, server } from '../test/server'
@@ -68,6 +68,15 @@ function renderPage() {
 const day = (name: string) => screen.getByRole('listitem', { name })
 
 describe('SchedulePage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 8, 21, 9, 0)) // Sep 21, 2026, 9:00 local — before both fixture shifts
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("shows the current week's shifts under their days", async () => {
     handleWeeks({ '2026-09-21': [closing, prep] })
     renderPage()

@@ -242,6 +242,23 @@ describe('ShiftForm (edit)', () => {
     expect(assignee()).toHaveValue('1')
   })
 
+  it('clears the assignee if they are no longer valid for the shift\'s role', async () => {
+    // The shift's role is 'Server' and its assignedStaffId (1) is Jordan Lee,
+    // but the staff list for 'Server' returned here doesn't include them —
+    // e.g. their StaffRole changed to Cook since this shift was assigned.
+    server.use(
+      http.get(apiUrl('/api/staff'), ({ request }) => {
+        const role = new URL(request.url).searchParams.get('role')
+        return HttpResponse.json(role === 'Server' ? [] : [])
+      }),
+    )
+    renderEditForm()
+
+    await waitFor(() => expect(assignee()).toBeEnabled())
+
+    expect(assignee()).toHaveValue('')
+  })
+
   it('does not resubmit the original assignee after switching to a different role', async () => {
     handleStaffList()
     const bodies: unknown[] = []
