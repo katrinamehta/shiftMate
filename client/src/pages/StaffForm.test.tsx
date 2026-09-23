@@ -13,6 +13,7 @@ const created: StaffMember = {
   role: 'Server',
   phoneNumber: '+14165550101',
   isActive: true,
+  isAdmin: false,
 }
 
 // Serves POST /api/staff and records each JSON body the form sent.
@@ -211,6 +212,7 @@ const existing: StaffMember = {
   role: 'Cook',
   phoneNumber: '+14165550102',
   isActive: true,
+  isAdmin: false,
 }
 
 // Serves PUT /api/staff/:id and records each id and JSON body the form sent.

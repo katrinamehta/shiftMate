@@ -1,9 +1,13 @@
 import { useState } from 'react'
-import { STAFF_ROLES, type StaffMember, type StaffRole } from '../api/staff'
+import { userFacingErrorMessage } from '../api/client'
+import { deactivateStaff, STAFF_ROLES, type StaffMember, type StaffRole } from '../api/staff'
+import { ActionDialog } from '../components/ActionDialog'
 import { Modal } from '../components/Modal'
 import { StaffForm } from './StaffForm'
 import { StaffTable } from './StaffTable'
 import './UsersPage.css'
+
+const DEACTIVATE_FAILED_MESSAGE = "Couldn't deactivate this staff member. Please try again."
 
 export function UsersPage() {
   const [search, setSearch] = useState('')
@@ -12,8 +16,11 @@ export function UsersPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [deactivating, setDeactivating] = useState<StaffMember | null>(null)
+  const [isDeactivating, setIsDeactivating] = useState(false)
+  const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  // Bumped after a create or edit so the table refetches with the current filters.
+  // Bumped after a create, edit or deactivation so the table refetches with the current filters.
   const [refreshKey, setRefreshKey] = useState(0)
 
   const handleCreated = (member: StaffMember) => {
@@ -31,6 +38,33 @@ export function UsersPage() {
   const openEdit = (member: StaffMember) => {
     setNotice(null)
     setEditing(member)
+  }
+
+  const openDeactivate = (member: StaffMember) => {
+    setNotice(null)
+    setDeactivateError(null)
+    setDeactivating(member)
+  }
+
+  const closeDeactivate = () => {
+    setDeactivating(null)
+    setDeactivateError(null)
+  }
+
+  const confirmDeactivate = async () => {
+    if (!deactivating) return
+    setDeactivateError(null)
+    setIsDeactivating(true)
+    try {
+      const member = await deactivateStaff(deactivating.id)
+      setDeactivating(null)
+      setNotice(`${member.name} was deactivated.`)
+      setRefreshKey((key) => key + 1)
+    } catch (err) {
+      setDeactivateError(userFacingErrorMessage(err, DEACTIVATE_FAILED_MESSAGE))
+    } finally {
+      setIsDeactivating(false)
+    }
   }
 
   return (
@@ -83,6 +117,24 @@ export function UsersPage() {
         )}
       </Modal>
 
+      <ActionDialog
+        open={deactivating !== null}
+        title="Deactivate staff member"
+        eyebrow="Roster"
+        variant="delete"
+        confirmLabel="Deactivate"
+        pendingLabel="Deactivating…"
+        pending={isDeactivating}
+        error={deactivateError}
+        onConfirm={confirmDeactivate}
+        onCancel={closeDeactivate}
+      >
+        <p>
+          <strong>{deactivating?.name}</strong> will no longer be able to sign in, and will be removed from
+          any upcoming shifts. Their past shifts are kept.
+        </p>
+      </ActionDialog>
+
       <p className="staff__notice" role="status">
         {notice}
       </p>
@@ -111,7 +163,13 @@ export function UsersPage() {
         </label>
       </div>
 
-      <StaffTable search={search} role={role} refreshKey={refreshKey} onEdit={openEdit} />
+      <StaffTable
+        search={search}
+        role={role}
+        refreshKey={refreshKey}
+        onEdit={openEdit}
+        onDeactivate={openDeactivate}
+      />
     </section>
   )
 }

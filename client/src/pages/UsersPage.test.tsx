@@ -13,6 +13,7 @@ const jordan: StaffMember = {
   role: 'Server',
   phoneNumber: '+14165550101',
   isActive: true,
+  isAdmin: false,
 }
 
 const sam: StaffMember = {
@@ -21,7 +22,8 @@ const sam: StaffMember = {
   email: 'sam@example.com',
   role: 'Cook',
   phoneNumber: '+14165550102',
-  isActive: false,
+  isActive: true,
+  isAdmin: false,
 }
 
 // Serves GET /api/staff and records each request, so tests can assert on the
@@ -272,5 +274,124 @@ describe('UsersPage', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('deactivates a staff member after confirmation and drops them from the list', async () => {
+    let roster = [jordan, sam]
+    const { queries } = handleStaffList(() => HttpResponse.json(roster))
+    const deactivated: string[] = []
+    server.use(
+      http.post(apiUrl('/api/staff/:id/deactivate'), ({ params }) => {
+        deactivated.push(String(params.id))
+        roster = [jordan]
+        return HttpResponse.json({ ...sam, isActive: false })
+      }),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('cell', { name: 'Sam Rivera' })
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Sam Rivera' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Deactivate staff member' })
+    expect(dialog).toHaveAccessibleDescription(expect.stringContaining('Sam Rivera will no longer be able to sign in'))
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Sam Rivera was deactivated.')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Sam Rivera' })).not.toBeInTheDocument())
+    expect(screen.getByRole('cell', { name: 'Jordan Lee' })).toBeInTheDocument()
+    expect(deactivated).toEqual(['2'])
+    expect(queries()).toEqual(['', ''])
+  })
+
+  it('closes the deactivate dialog without a request when cancelled', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    const deactivated: unknown[] = []
+    server.use(
+      http.post(apiUrl('/api/staff/:id/deactivate'), ({ params }) => {
+        deactivated.push(params.id)
+        return HttpResponse.json(jordan)
+      }),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Jordan Lee' })).toBeInTheDocument()
+    expect(deactivated).toEqual([])
+  })
+
+  it('keeps the deactivate dialog locked while the request is in flight', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    handleStaffList(() => HttpResponse.json([jordan]))
+    server.use(
+      http.post(apiUrl('/api/staff/:id/deactivate'), async () => {
+        await gate
+        return HttpResponse.json({ ...jordan, isActive: false })
+      }),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Deactivate staff member' })
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
+
+    expect(await within(dialog).findByRole('button', { name: 'Deactivating…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await user.click(dialog)
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    release()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it("shows the server's reason when it refuses, and clears it on the next open", async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    server.use(
+      http.post(apiUrl('/api/staff/:id/deactivate'), () =>
+        HttpResponse.json({ error: "The admin account can't be deactivated." }, { status: 400 }),
+      ),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "The admin account can't be deactivated.",
+    )
+    expect(within(dialog).getByRole('button', { name: 'Deactivate' })).toBeEnabled()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))
+    expect(within(screen.getByRole('alertdialog')).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a generic message when deactivation fails on the server', async () => {
+    handleStaffList(() => HttpResponse.json([jordan]))
+    server.use(
+      http.post(apiUrl('/api/staff/:id/deactivate'), () =>
+        HttpResponse.json({ error: 'DbUpdateException' }, { status: 500 }),
+      ),
+    )
+    const { user } = renderPage()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jordan Lee' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't deactivate this staff member. Please try again.")
+    expect(alert).not.toHaveTextContent('DbUpdateException')
   })
 })

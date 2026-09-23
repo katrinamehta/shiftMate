@@ -16,7 +16,9 @@ public class StaffService(
     public async Task<List<StaffResponse>?> ListStaffAsync(
         string? search, string? roleFilter, CancellationToken cancellationToken = default)
     {
-        var query = db.Staff.AsNoTracking();
+        // Deactivated staff are soft-deleted: kept for their past shifts, but
+        // never listed.
+        var query = db.Staff.AsNoTracking().Where(s => s.IsActive);
 
         if (!string.IsNullOrWhiteSpace(roleFilter))
         {
@@ -35,9 +37,12 @@ public class StaffService(
             query = query.Where(s => s.Name.ToLower().Contains(term));
         }
 
+        var adminIds = (await userManager.GetUsersInRoleAsync(nameof(Role.Admin)))
+            .Select(u => u.Id)
+            .ToList();
+
         return await query
-            .OrderByDescending(s => s.IsActive)
-            .ThenBy(s => s.Name)
+            .OrderBy(s => s.Name)
             .Select(s => new StaffResponse
             {
                 Id = s.Id,
@@ -45,7 +50,8 @@ public class StaffService(
                 Email = s.IdentityUser!.Email ?? string.Empty,
                 Role = s.Role.ToString(),
                 PhoneNumber = s.PhoneNumber,
-                IsActive = s.IsActive
+                IsActive = s.IsActive,
+                IsAdmin = adminIds.Contains(s.IdentityUserId)
             })
             .ToListAsync(cancellationToken);
     }
@@ -128,7 +134,8 @@ public class StaffService(
         var staff = await db.Staff
             .Include(s => s.IdentityUser)
             .SingleOrDefaultAsync(s => s.Id == id);
-        if (staff?.IdentityUser is not { } user)
+        // Deactivated staff are soft-deleted, so they can't be edited either.
+        if (staff is not { IsActive: true, IdentityUser: { } user })
         {
             return UpdateStaffResult.NotFound();
         }
@@ -195,7 +202,64 @@ public class StaffService(
             Email = user.Email ?? string.Empty,
             Role = staff.Role.ToString(),
             PhoneNumber = staff.PhoneNumber,
-            IsActive = staff.IsActive
+            IsActive = staff.IsActive,
+            IsAdmin = await userManager.IsInRoleAsync(user, nameof(Role.Admin))
+        });
+    }
+
+    // Soft delete: the Staff row and its past shift assignments are kept, but the
+    // member can no longer sign in, is dropped from future shifts, and is hidden
+    // from every other staff endpoint.
+    public async Task<DeactivateStaffResult> DeactivateStaffAsync(int id)
+    {
+        var staff = await db.Staff
+            .Include(s => s.IdentityUser)
+            .SingleOrDefaultAsync(s => s.Id == id);
+        if (staff is not { IsActive: true, IdentityUser: { } user })
+        {
+            return DeactivateStaffResult.NotFound();
+        }
+
+        // Gated on the Auth Role, never the StaffRole job title — a "Manager"
+        // employee can be deactivated like anyone else.
+        if (await userManager.IsInRoleAsync(user, nameof(Role.Admin)))
+        {
+            return DeactivateStaffResult.IsAdminAccount();
+        }
+
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        staff.IsActive = false;
+        await db.SaveChangesAsync();
+
+        // StartTime is stored as UTC, so "future" needs no timezone conversion.
+        // Shifts already under way stay assigned, like past ones.
+        var now = DateTime.UtcNow;
+        await db.Shifts
+            .Where(s => s.AssignedStaffId == id && s.StartTime > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.AssignedStaffId, (int?)null));
+
+        // Rotating the stamp makes SecurityStampValidator reject any cookie the
+        // member already holds at its next check (30s, Program.cs); login itself
+        // is blocked by AuthService's IsActive check.
+        var stampResult = await userManager.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Failed to rotate security stamp: {string.Join(", ", stampResult.Errors.Select(e => e.Description))}");
+        }
+
+        await transaction.CommitAsync();
+
+        return DeactivateStaffResult.Success(new StaffResponse
+        {
+            Id = staff.Id,
+            Name = staff.Name,
+            Email = user.Email ?? string.Empty,
+            Role = staff.Role.ToString(),
+            PhoneNumber = staff.PhoneNumber,
+            IsActive = staff.IsActive,
+            IsAdmin = false
         });
     }
 }

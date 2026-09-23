@@ -8,6 +8,10 @@
   --chalk-muted: #b9c2b9;
   --flame: #d6501b;
   --flame-strong: #b8420f;
+  /* Destructive actions, e.g. ActionDialog's delete variant. */
+  --danger: #b3261e;
+  --danger-strong: #8c1d18;
+  --on-danger: #fffdf8;
   --line: #d8cfb8;
   --shadow: rgba(34, 31, 26, 0.12) 0 12px 28px -12px;
 
@@ -36,6 +40,9 @@
     --chalk-muted: #8fa093;
     --flame: #ff7a3d;
     --flame-strong: #ff9660;
+    --danger: #ff8a7a;
+    --danger-strong: #ffa99c;
+    --on-danger: #17140f;
     --line: #35301fdd;
     --shadow: rgba(0, 0, 0, 0.45) 0 12px 28px -12px;
   }

@@ -38,6 +38,8 @@ test.describe('No session', () => {
 
     expect(await probeMe(page.request)).toBe(401)
     expect(await probeAdminApi(page.request)).toBe(401)
+    // The client's background /me check drops the forged user too.
+    await expect(page).toHaveURL('/login')
   })
 })
 
@@ -82,10 +84,11 @@ test.describe('Employee session', () => {
 
   test('forging the Admin role in sessionStorage does not unlock the API', async ({ page }) => {
     await openSignedIn(page, { ...loadUser('employee'), roles: ['Admin'] })
-    expect((await readCachedUser(page))?.roles).toEqual(['Admin'])
 
-    // Whatever the client renders from its cache, the cookie's claims decide.
+    // Whatever the client renders from its cache, the cookie's claims decide...
     expect(await probeAdminApi(page.request)).toBe(403)
+    // ...and the client's background /me check overwrites the forged role.
+    await expect.poll(async () => (await readCachedUser(page))?.roles).toEqual(['Employee'])
   })
 })
 

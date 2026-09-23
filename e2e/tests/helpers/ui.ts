@@ -2,11 +2,13 @@ import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { API_URL, signIn } from './api'
 import { AUTH_COOKIE, SESSION_KEY, loadUser, type AuthUser, type Credentials, type SavedSession } from './auth'
 
-// AuthProvider hydrates `user` only from sessionStorage on mount, never from
-// a `/me` call (client/src/auth/AuthProvider.tsx) — so restoring the session
-// cookie via `storageState` alone still renders the app as signed out. Call
-// this after `test.use({ storageState: ... })` to make a test start already
-// authenticated, without driving the login form again.
+// AuthProvider hydrates `user` only from sessionStorage on mount
+// (client/src/auth/AuthProvider.tsx) — so restoring the session cookie via
+// `storageState` alone still renders the app as signed out. Call this after
+// `test.use({ storageState: ... })` to make a test start already
+// authenticated, without driving the login form again. With a cached user,
+// AuthProvider also confirms the session with one background `/me` call, so a
+// seeded user without a valid cookie is signed out again shortly after load.
 export async function seedSession(page: Page, user: AuthUser) {
   await page.goto('/login')
   await page.evaluate(([key, u]) => sessionStorage.setItem(key, JSON.stringify(u)), [SESSION_KEY, user] as const)

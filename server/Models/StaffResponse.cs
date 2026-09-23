@@ -8,4 +8,6 @@ public class StaffResponse
     public string Role { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    // True for the Admin auth-role account, which can't be deactivated.
+    public bool IsAdmin { get; set; }
 }

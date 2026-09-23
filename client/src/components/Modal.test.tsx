@@ -65,4 +65,15 @@ describe('Modal', () => {
 
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('can present as an alert dialog described by an element inside it', () => {
+    render(
+      <Modal open onClose={vi.fn()} title="Discard changes" role="alertdialog" describedBy="discard-message">
+        <p id="discard-message">Unsaved edits will be lost.</p>
+      </Modal>,
+    )
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Discard changes' })
+    expect(dialog).toHaveAccessibleDescription('Unsaved edits will be lost.')
+  })
 })

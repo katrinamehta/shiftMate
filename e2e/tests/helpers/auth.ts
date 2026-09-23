@@ -81,6 +81,14 @@ export const PERSONAS = {
     name: 'E2E Deactivation',
     staffRole: 'Server',
   },
+  // Set IsActive = false directly in the DB mid-session by session-revocation.spec.ts,
+  // with no stamp rotation (reactivated each run).
+  inactiveFlag: {
+    email: 'e2e.inactive-flag@shiftmate.com',
+    password: 'Password123!',
+    name: 'E2E Inactive Flag',
+    staffRole: 'Cook',
+  },
   // Granted/revoked the Admin Auth Role mid-session by session-revocation.spec.ts.
   roleChange: { email: 'e2e.role-change@shiftmate.com', password: 'Password123!', name: 'E2E Role Change', staffRole: 'Manager' },
 } as const satisfies Record<string, Persona>

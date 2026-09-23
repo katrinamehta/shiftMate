@@ -9,6 +9,10 @@ interface ModalProps {
   // When false, Escape and backdrop clicks are ignored — e.g. while a save is in
   // flight, so the user can't abandon it. Closing via onClose still works.
   dismissible?: boolean
+  // 'alertdialog' for confirmations that interrupt the user (see ActionDialog).
+  role?: 'dialog' | 'alertdialog'
+  // Id of the element holding the dialog's message, announced with its title.
+  describedBy?: string
   children: ReactNode
 }
 
@@ -18,7 +22,15 @@ export function Modal({ open, ...props }: ModalProps) {
   return <ModalDialog {...props} />
 }
 
-function ModalDialog({ onClose, title, eyebrow, dismissible = true, children }: Omit<ModalProps, 'open'>) {
+function ModalDialog({
+  onClose,
+  title,
+  eyebrow,
+  dismissible = true,
+  role,
+  describedBy,
+  children,
+}: Omit<ModalProps, 'open'>) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -32,7 +44,9 @@ function ModalDialog({ onClose, title, eyebrow, dismissible = true, children }: 
     <dialog
       ref={dialogRef}
       className="modal"
+      role={role === 'alertdialog' ? role : undefined}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       onClose={onClose}
       onCancel={(e) => {
         // Fired by Escape; preventing it keeps the dialog open.

@@ -10,9 +10,10 @@ const TEST_DB_CONNECTION = {
   password: 'shiftmate_dev',
 }
 
-// Direct test-DB access, for account states the API can't produce yet: there's
-// no deactivate endpoint (Phase 4) and no role-management endpoint at all, and
-// lockout has to be reset between runs because the test DB persists. Only ever
+// Direct test-DB access, for account states the API can't produce: there's no
+// reactivate or role-management endpoint, and lockout has to be reset between
+// runs because the test DB persists. (Deactivation has a real endpoint — use
+// api.ts deactivateStaff to test it.) Only ever
 // touch the dedicated e2e persona accounts from helpers/auth.ts through these —
 // never the seeded Admin, which every other spec's saved session depends on.
 async function withDb<T>(fn: (client: Client) => Promise<T>): Promise<T> {
@@ -48,7 +49,7 @@ export async function resetLockout(email: string) {
   )
 }
 
-// What the planned Phase 4 deactivation will do (UserManager.UpdateSecurityStampAsync):
+// Part of what deactivation does (UserManager.UpdateSecurityStampAsync):
 // any cookie issued before this is rejected once SecurityStampValidator next
 // re-validates it (ValidationInterval = 30s in server/Program.cs).
 export async function bumpSecurityStamp(email: string) {

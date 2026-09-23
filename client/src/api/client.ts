@@ -38,13 +38,33 @@ function parseErrorMessage(data: unknown, statusText: string): string {
   return statusText || 'Something went wrong.'
 }
 
-export async function apiRequest<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
+// Called when an authenticated request is rejected with 401 — the session
+// cookie expired, was revoked (e.g. the staff member was deactivated), or was
+// never there. AuthProvider registers one that signs the UI out.
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
+interface ApiRequestOptions {
+  // For requests where 401 is an ordinary answer rather than a lost session,
+  // e.g. a login attempt with the wrong password.
+  ignoreUnauthorized?: boolean
+}
+
+export async function apiRequest<T>(
+  path: string,
+  config?: AxiosRequestConfig,
+  { ignoreUnauthorized = false }: ApiRequestOptions = {},
+): Promise<T> {
   try {
     const response = await api.request<T>({ url: path, ...config })
     return (response.data === '' ? undefined : response.data) as T
   } catch (err) {
     if (axios.isAxiosError(err) && err.response) {
       const { status, data, statusText } = err.response
+      if (status === 401 && !ignoreUnauthorized) unauthorizedHandler?.()
       throw new ApiError(status, parseErrorMessage(data, statusText))
     }
     throw err

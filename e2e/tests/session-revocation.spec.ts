@@ -1,35 +1,37 @@
 import { test, expect } from '@playwright/test'
-import { probeAdminApi, probeMe, withSignedInContext } from './helpers/api'
-import { PERSONAS } from './helpers/auth'
+import { deactivateStaff, probeAdminApi, probeMe, withApiContext, withSignedInContext } from './helpers/api'
+import { PERSONAS, storageStateFor } from './helpers/auth'
 import { addToAuthRole, bumpSecurityStamp, removeFromAuthRole, setStaffActive } from './helpers/db'
+import { readCachedUser, signInViaApi, welcomeHeading } from './helpers/ui'
 
 // What happens to an already-issued session when the account changes under
-// it. The cookie carries a claims snapshot; SecurityStampValidator re-checks it
-// against the DB once it's older than ValidationInterval (30s, Program.cs),
-// rejecting it if the SecurityStamp changed and otherwise refreshing its role
-// claims. So each of these can take ~30s to observe — they poll with a margin.
+// it. Revocation is immediate: ActiveSessionValidator (server/Services) checks
+// the cookie's SecurityStamp and the staff member's IsActive against the DB on
+// every request. Role changes are not: the cookie carries a claims snapshot
+// that SecurityStampValidator only refreshes once it's older than
+// ValidationInterval (30s, Program.cs), so that test polls with a margin.
 //
-// There's no deactivate or role-management endpoint yet (Phase 4), so account
-// changes are made directly in the test DB (helpers/db.ts). Each test uses its
-// own persona and a fresh API sign-in, so revoking it can't affect any other
-// spec, and every test restores its persona on the way out.
+// Deactivation goes through the real endpoint; the other account changes have
+// no endpoint, so they're made directly in the test DB (helpers/db.ts). Each
+// test uses its own persona and a fresh sign-in, so revoking it can't affect
+// any other spec, and every test restores its persona on the way out.
 
 const REVALIDATION = { timeout: 50_000, intervals: [1_000, 2_000, 5_000] }
 
 test.describe('Session revocation', () => {
-  // Up to two ~30s revalidation windows per test, plus margin.
+  // The role test waits out two ~30s claim-refresh windows, plus margin.
   test.describe.configure({ timeout: 150_000 })
 
-  test('a security stamp change invalidates an existing session within the validation interval', async () => {
+  test('a security stamp change invalidates an existing session on the next request', async () => {
     const persona = PERSONAS.revocation
 
     await withSignedInContext(persona, async (ctx) => {
       expect(await probeMe(ctx)).toBe(200)
 
-      // What Phase 4's deactivation is planned to do (UpdateSecurityStampAsync).
+      // What deactivation and a password change both do (UpdateSecurityStampAsync).
       await bumpSecurityStamp(persona.email)
 
-      await expect.poll(() => probeMe(ctx), REVALIDATION).toBe(401)
+      expect(await probeMe(ctx)).toBe(401)
     })
 
     // The account itself is fine — a new sign-in gets the new stamp.
@@ -58,25 +60,44 @@ test.describe('Session revocation', () => {
     }
   })
 
-  // SUSPECTED BUG: implementation-plan.md Phase 3 marks "Ensure a deactivated
-  // employee can't sign in or use an existing session" as done, but only the
-  // sign-in half is enforced (AuthService.LoginAsync checks Staff.IsActive).
-  // Nothing checks IsActive for an existing cookie — GetCurrentUserAsync (/me)
-  // doesn't, and there's no authorization policy/handler that does — so a
-  // session issued before deactivation stays fully usable for up to 8h. The
-  // Phase 4 plan relies solely on bumping the SecurityStamp at deactivation
-  // time, which would cover this path only if every deactivation goes through
-  // that code; a direct IsActive check would be defense in depth.
-  test.fixme('deactivating a staff member rejects their existing session', async () => {
+  // The cached user in the tab outlives the cookie, so AuthProvider's
+  // background /me check is what signs the UI out on the next load, even on
+  // pages that make no API calls.
+  test('deactivating a staff member revokes their open session at once, and a reload signs the tab out', async ({
+    page,
+  }) => {
     const persona = PERSONAS.deactivation
+    await setStaffActive(persona.email, true)
+    try {
+      await signInViaApi(page, persona)
+      await page.goto('/')
+      await expect(welcomeHeading(page, 'E2E')).toBeVisible()
+
+      await withApiContext({ storageState: storageStateFor('admin') }, async (admin) => {
+        expect((await deactivateStaff(admin, persona)).status()).toBe(200)
+      })
+      expect(await probeMe(page.request)).toBe(401)
+
+      await page.reload()
+
+      await expect(page).toHaveURL('/login')
+      expect(await readCachedUser(page)).toBeNull()
+    } finally {
+      await setStaffActive(persona.email, true)
+    }
+  })
+
+  test('an inactive staff member is rejected even when their security stamp is unchanged', async () => {
+    const persona = PERSONAS.inactiveFlag
     await setStaffActive(persona.email, true)
     try {
       await withSignedInContext(persona, async (ctx) => {
         expect(await probeMe(ctx)).toBe(200)
 
+        // Bypasses the deactivate endpoint, so no stamp rotation: only the
+        // per-request IsActive check stands between this cookie and the API.
         await setStaffActive(persona.email, false)
-
-        await expect.poll(() => probeMe(ctx), REVALIDATION).toBe(401)
+        expect(await probeMe(ctx)).toBe(401)
       })
     } finally {
       await setStaffActive(persona.email, true)

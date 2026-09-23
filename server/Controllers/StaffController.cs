@@ -56,4 +56,20 @@ public class StaffController(StaffService staffService) : ControllerBase
         }
         return BadRequest(new { errors = result.Errors });
     }
+
+    // A POST rather than DELETE: this is a soft delete that keeps the record.
+    [HttpPost("{id:int}/deactivate")]
+    public async Task<IActionResult> Deactivate(int id)
+    {
+        var result = await staffService.DeactivateStaffAsync(id);
+        if (result.Succeeded)
+        {
+            return Ok(result.Staff);
+        }
+        if (result.IsAdmin)
+        {
+            return BadRequest(new { error = "The admin account can't be deactivated." });
+        }
+        return NotFound(new { error = "Staff member not found." });
+    }
 }

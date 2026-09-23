@@ -13,6 +13,7 @@ const jordan: StaffMember = {
   role: 'Server',
   phoneNumber: '+14165550101',
   isActive: true,
+  isAdmin: false,
 }
 
 const sam: StaffMember = {
@@ -21,7 +22,18 @@ const sam: StaffMember = {
   email: 'sam@example.com',
   role: 'Cook',
   phoneNumber: '555-0102',
-  isActive: false,
+  isActive: true,
+  isAdmin: false,
+}
+
+const admin: StaffMember = {
+  id: 3,
+  name: 'John Doe',
+  email: 'manager@shiftmate.com',
+  role: 'Manager',
+  phoneNumber: '+14165550100',
+  isActive: true,
+  isAdmin: true,
 }
 
 const LOAD_FAILED_MESSAGE = "Couldn't load staff. Please try again."
@@ -51,12 +63,20 @@ interface Props {
 function renderTable({ search = '', role = '', refreshKey = 0 }: Props = {}) {
   const user = userEvent.setup()
   const onEdit = vi.fn()
+  const onDeactivate = vi.fn()
   const { rerender } = render(
-    <StaffTable search={search} role={role} refreshKey={refreshKey} onEdit={onEdit} />,
+    <StaffTable
+      search={search}
+      role={role}
+      refreshKey={refreshKey}
+      onEdit={onEdit}
+      onDeactivate={onDeactivate}
+    />,
   )
   return {
     user,
     onEdit,
+    onDeactivate,
     rerender: (next: Props) =>
       rerender(
         <StaffTable
@@ -64,6 +84,7 @@ function renderTable({ search = '', role = '', refreshKey = 0 }: Props = {}) {
           role={next.role ?? role}
           refreshKey={next.refreshKey ?? refreshKey}
           onEdit={onEdit}
+          onDeactivate={onDeactivate}
         />,
       ),
   }
@@ -101,7 +122,6 @@ describe('StaffTable', () => {
       'Role',
       'Phone',
       'Email',
-      'Status',
       'Actions',
     ])
     const [, jordanRow, samRow] = within(table).getAllByRole('row')
@@ -110,10 +130,9 @@ describe('StaffTable', () => {
       'Server',
       '(416) 555-0101',
       'jordan@example.com',
-      'Active',
       '',
     ])
-    expect(cellText(samRow)).toEqual(['Sam Rivera', 'Cook', '555-0102', 'sam@example.com', 'Inactive', ''])
+    expect(cellText(samRow)).toEqual(['Sam Rivera', 'Cook', '555-0102', 'sam@example.com', ''])
   })
 
   it('labels each cell with its column for the stacked mobile layout', async () => {
@@ -126,7 +145,6 @@ describe('StaffTable', () => {
       'Role',
       'Phone',
       'Email',
-      'Status',
       'Actions',
     ])
   })
@@ -140,6 +158,27 @@ describe('StaffTable', () => {
 
     expect(onEdit).toHaveBeenCalledExactlyOnceWith(sam)
     expect(screen.getByRole('button', { name: 'Edit Jordan Lee' })).toBeInTheDocument()
+  })
+
+  it("calls onDeactivate with the row's staff member when its deactivate button is clicked", async () => {
+    handleStaffList(() => HttpResponse.json([jordan, sam]))
+    const { user, onDeactivate, onEdit } = renderTable()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Sam Rivera' }))
+
+    expect(onDeactivate).toHaveBeenCalledExactlyOnceWith(sam)
+    expect(onEdit).not.toHaveBeenCalled()
+  })
+
+  it('offers no deactivate button on the admin row, but still allows editing', async () => {
+    handleStaffList(() => HttpResponse.json([admin, jordan]))
+    renderTable()
+    await screen.findByRole('table')
+
+    expect(screen.getByRole('button', { name: 'Edit John Doe' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deactivate John Doe' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Deactivate Jordan Lee' })).toBeInTheDocument()
   })
 
   it('shows an empty-roster message when there are no staff and no filters', async () => {

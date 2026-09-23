@@ -1,7 +1,15 @@
 import { test, expect } from '@playwright/test'
 import { ENDPOINTS, probeMe } from './helpers/api'
 import { SESSION_KEY, loadUser, storageStateFor } from './helpers/auth'
-import { openSignedIn, signInButton, signOutButton, trackRequests, usersNavLink, welcomeHeading } from './helpers/ui'
+import {
+  openSignedIn,
+  readCachedUser,
+  signInButton,
+  signOutButton,
+  trackRequests,
+  usersNavLink,
+  welcomeHeading,
+} from './helpers/ui'
 
 // Client-side session behaviour: route guards, sessionStorage hydration, and
 // how the cached user and the session cookie interact. Server-side 401/403
@@ -128,8 +136,9 @@ test.describe('Cached user vs. session cookie', () => {
 
       await page.goto('/')
 
-      // AuthProvider only hydrates from sessionStorage (no eager /me call), so
-      // a valid cookie alone doesn't sign the UI in...
+      // AuthProvider only hydrates from sessionStorage, and only checks /me
+      // when it has a cached user to confirm, so a valid cookie alone doesn't
+      // sign the UI in...
       await expect(page).toHaveURL('/login')
       expect(meRequests).toHaveLength(0)
       // ...even though the server would still accept it.
@@ -143,8 +152,11 @@ test.describe('Cached user vs. session cookie', () => {
       // sessionStorage: seed the cache with no cookie in the context at all.
       await openSignedIn(page, 'employee')
 
-      // The client cache is only a display hint — the API is the authority.
+      // The client cache is only a display hint — the API is the authority...
       expect(await probeMe(page.request)).toBe(401)
+      // ...and AuthProvider's background /me check signs the UI out.
+      await expect(page).toHaveURL('/login')
+      expect(await readCachedUser(page)).toBeNull()
     })
   })
 

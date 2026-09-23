@@ -84,29 +84,6 @@
   text-transform: uppercase;
 }
 
-.staff-table__status {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 3px 9px;
-}
-
-.staff-table__status--active {
-  color: var(--flame);
-}
-
-.staff-table__status--inactive {
-  color: var(--ink-muted);
-}
-
-.staff-table__row--inactive .staff-table__name,
-.staff-table__row--inactive .staff-table__mono {
-  color: var(--ink-muted);
-}
-
 .staff-table__visually-hidden {
   position: absolute;
   width: 1px;
@@ -118,10 +95,15 @@
 
 .staff-table__actions {
   width: 1%;
+  white-space: nowrap;
   text-align: right;
 }
 
-.staff-table__edit {
+.staff-table__icon-button + .staff-table__icon-button {
+  margin-left: 8px;
+}
+
+.staff-table__icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -136,10 +118,16 @@
   transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.staff-table__edit:hover,
-.staff-table__edit:focus-visible {
+.staff-table__icon-button:hover,
+.staff-table__icon-button:focus-visible {
   border-color: var(--flame);
   color: var(--flame);
+}
+
+.staff-table__icon-button--danger:hover,
+.staff-table__icon-button--danger:focus-visible {
+  border-color: var(--flame-strong);
+  color: var(--flame-strong);
 }
 
 /* Below this width the table collapses into one card per staff member, with
@@ -190,11 +178,16 @@
 
   .staff-table td.staff-table__actions {
     justify-content: flex-end;
+    gap: 8px;
     width: auto;
     padding-top: 8px;
   }
 
   .staff-table td.staff-table__actions::before {
     content: none;
+  }
+
+  .staff-table__icon-button + .staff-table__icon-button {
+    margin-left: 0;
   }
 }

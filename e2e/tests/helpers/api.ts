@@ -41,6 +41,16 @@ export function createStaff(ctx: APIRequestContext, persona: Persona) {
   })
 }
 
+// Deactivates `persona` through the real endpoint. `adminCtx` must be signed in
+// as the Admin.
+export async function deactivateStaff(adminCtx: APIRequestContext, persona: Persona) {
+  const list = await adminCtx.get(ENDPOINTS.staff, { params: { search: persona.name } })
+  const staff = (await list.json()) as { id: number; email: string }[]
+  const member = staff.find((s) => s.email === persona.email)
+  if (!member) throw new Error(`deactivateStaff: ${persona.email} is not an active staff member`)
+  return adminCtx.post(`${ENDPOINTS.staff}/${member.id}/deactivate`)
+}
+
 export function setCookieHeader(response: APIResponse) {
   return response.headers()['set-cookie'] ?? ''
 }

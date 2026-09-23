@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { userFacingErrorMessage } from '../api/client'
 import { listStaff, type StaffMember, type StaffRole } from '../api/staff'
+import { DeactivateIcon } from '../components/DeactivateIcon'
 import { PencilIcon } from '../components/PencilIcon'
 import { formatPhoneNumber } from '../lib/phone'
 import './StaffTable.css'
@@ -14,9 +15,10 @@ interface StaffTableProps {
   // Bump to refetch with unchanged filters, e.g. after a staff member is added.
   refreshKey: number
   onEdit: (member: StaffMember) => void
+  onDeactivate: (member: StaffMember) => void
 }
 
-export function StaffTable({ search, role, refreshKey, onEdit }: StaffTableProps) {
+export function StaffTable({ search, role, refreshKey, onEdit, onDeactivate }: StaffTableProps) {
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped by "Try again" to re-run the fetch effect with unchanged filters.
@@ -80,7 +82,6 @@ export function StaffTable({ search, role, refreshKey, onEdit }: StaffTableProps
             <th scope="col">Role</th>
             <th scope="col">Phone</th>
             <th scope="col">Email</th>
-            <th scope="col">Status</th>
             <th scope="col">
               <span className="staff-table__visually-hidden">Actions</span>
             </th>
@@ -88,7 +89,7 @@ export function StaffTable({ search, role, refreshKey, onEdit }: StaffTableProps
         </thead>
         <tbody>
           {staff.map((member) => (
-            <tr key={member.id} className={member.isActive ? undefined : 'staff-table__row--inactive'}>
+            <tr key={member.id}>
               <td data-label="Name" className="staff-table__name">
                 {member.name}
               </td>
@@ -101,23 +102,28 @@ export function StaffTable({ search, role, refreshKey, onEdit }: StaffTableProps
               <td data-label="Email" className="staff-table__email">
                 {member.email}
               </td>
-              <td data-label="Status">
-                <span
-                  className={`staff-table__status staff-table__status--${member.isActive ? 'active' : 'inactive'}`}
-                >
-                  {member.isActive ? 'Active' : 'Inactive'}
-                </span>
-              </td>
               <td data-label="Actions" className="staff-table__actions">
                 <button
                   type="button"
-                  className="staff-table__edit"
+                  className="staff-table__icon-button"
                   aria-label={`Edit ${member.name}`}
                   title="Edit"
                   onClick={() => onEdit(member)}
                 >
                   <PencilIcon />
                 </button>
+                {/* Cosmetic guard only — the server refuses to deactivate the admin. */}
+                {!member.isAdmin && (
+                  <button
+                    type="button"
+                    className="staff-table__icon-button staff-table__icon-button--danger"
+                    aria-label={`Deactivate ${member.name}`}
+                    title="Deactivate"
+                    onClick={() => onDeactivate(member)}
+                  >
+                    <DeactivateIcon />
+                  </button>
+                )}
               </td>
             </tr>
           ))}

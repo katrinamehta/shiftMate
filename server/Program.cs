@@ -66,13 +66,18 @@ builder.Services.ConfigureApplicationCookie(options =>
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     };
+
+    // Replaces Identity's default (SecurityStampValidator alone): rejects a
+    // revoked session on the very next request, then defers to the default
+    // validator for periodic claim refreshes.
+    options.Events.OnValidatePrincipal = ActiveSessionValidator.ValidatePrincipalAsync;
 });
 
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 {
-    // Short interval so deactivating a staff member (which bumps their
-    // IdentityUser.SecurityStamp) invalidates existing cookies quickly, while
-    // still avoiding a DB hit on every single request.
+    // Revocation (deactivation, password change) is enforced on every request
+    // by ActiveSessionValidator. This interval only governs how often the
+    // cookie's claims — e.g. a granted or removed Admin role — are refreshed.
     options.ValidationInterval = TimeSpan.FromSeconds(30);
 });
 

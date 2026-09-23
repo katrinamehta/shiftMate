@@ -10,6 +10,8 @@ export interface StaffMember {
   role: StaffRole
   phoneNumber: string
   isActive: boolean
+  // The Admin auth-role account, which can't be deactivated.
+  isAdmin: boolean
 }
 
 export interface StaffListFilters {
@@ -42,4 +44,9 @@ export type UpdateStaffInput = Omit<CreateStaffInput, 'password'> & { password?:
 
 export function updateStaff(id: number, input: UpdateStaffInput): Promise<StaffMember> {
   return apiRequest<StaffMember>(`/api/staff/${id}`, { method: 'PUT', data: input })
+}
+
+// Soft delete: the member is hidden from the roster and can no longer sign in.
+export function deactivateStaff(id: number): Promise<StaffMember> {
+  return apiRequest<StaffMember>(`/api/staff/${id}/deactivate`, { method: 'POST' })
 }
