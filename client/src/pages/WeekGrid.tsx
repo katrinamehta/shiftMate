@@ -1,9 +1,14 @@
-import type { WeekSchedule } from '../api/shifts'
+import type { Shift, WeekSchedule } from '../api/shifts'
 import { formatDayHeading, weekDays } from '../lib/dates'
 import { ShiftCard } from './ShiftCard'
 import './WeekGrid.css'
 
-export function WeekGrid({ schedule }: { schedule: WeekSchedule }) {
+interface WeekGridProps {
+  schedule: WeekSchedule
+  onSelectShift: (shift: Shift) => void
+}
+
+export function WeekGrid({ schedule, onSelectShift }: WeekGridProps) {
   return (
     <ol className="schedule__days">
       {weekDays(schedule.weekStart).map((date) => {
@@ -18,7 +23,7 @@ export function WeekGrid({ schedule }: { schedule: WeekSchedule }) {
             ) : (
               <ul className="schedule__shifts">
                 {shifts.map((shift) => (
-                  <ShiftCard key={shift.id} shift={shift} />
+                  <ShiftCard key={shift.id} shift={shift} onSelect={onSelectShift} />
                 ))}
               </ul>
             )}

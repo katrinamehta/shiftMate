@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import type { Shift } from '../api/shifts'
 import { ShiftCard } from './ShiftCard'
 
@@ -29,11 +30,14 @@ const prep: Shift = {
 
 // ShiftCard renders an <li>, so it needs a list ancestor for its listitem role.
 function renderCard(shift: Shift) {
+  const user = userEvent.setup()
+  const onSelect = vi.fn()
   render(
     <ul>
-      <ShiftCard shift={shift} />
+      <ShiftCard shift={shift} onSelect={onSelect} />
     </ul>,
   )
+  return { user, onSelect }
 }
 
 describe('ShiftCard', () => {
@@ -67,5 +71,13 @@ describe('ShiftCard', () => {
     expect(item).toHaveClass('shift-card--unassigned')
     expect(screen.getByText('Unassigned')).toBeInTheDocument()
     expect(screen.getByText('Cook')).toBeInTheDocument()
+  })
+
+  it('calls onSelect with the shift when clicked', async () => {
+    const { user, onSelect } = renderCard(closing)
+
+    await user.click(screen.getByRole('button'))
+
+    expect(onSelect).toHaveBeenCalledWith(closing)
   })
 })

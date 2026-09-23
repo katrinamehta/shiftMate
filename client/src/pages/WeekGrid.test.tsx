@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import type { Shift, WeekSchedule } from '../api/shifts'
 import { WeekGrid } from './WeekGrid'
 
@@ -31,7 +32,12 @@ const day = (name: string) => screen.getByRole('listitem', { name })
 
 describe('WeekGrid', () => {
   it('lays out all seven days of the week, in order, from the week start', () => {
-    render(<WeekGrid schedule={{ weekStart: '2026-09-21', shifts: [] } satisfies WeekSchedule} />)
+    render(
+      <WeekGrid
+        schedule={{ weekStart: '2026-09-21', shifts: [] } satisfies WeekSchedule}
+        onSelectShift={vi.fn()}
+      />,
+    )
 
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -40,7 +46,10 @@ describe('WeekGrid', () => {
 
   it('groups shifts under the day they fall on', () => {
     render(
-      <WeekGrid schedule={{ weekStart: '2026-09-21', shifts: [closing, prep] } satisfies WeekSchedule} />,
+      <WeekGrid
+        schedule={{ weekStart: '2026-09-21', shifts: [closing, prep] } satisfies WeekSchedule}
+        onSelectShift={vi.fn()}
+      />,
     )
 
     expect(within(day('Wed, Sep 23')).getByText('Jordan Lee')).toBeInTheDocument()
@@ -48,10 +57,30 @@ describe('WeekGrid', () => {
   })
 
   it("shows a day with no shifts as empty, rather than an empty shift list", () => {
-    render(<WeekGrid schedule={{ weekStart: '2026-09-21', shifts: [prep] } satisfies WeekSchedule} />)
+    render(
+      <WeekGrid
+        schedule={{ weekStart: '2026-09-21', shifts: [prep] } satisfies WeekSchedule}
+        onSelectShift={vi.fn()}
+      />,
+    )
 
     const monday = day('Mon, Sep 21')
     expect(within(monday).getByText('No shifts')).toBeInTheDocument()
     expect(within(monday).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('reports the clicked shift', async () => {
+    const user = userEvent.setup()
+    const onSelectShift = vi.fn()
+    render(
+      <WeekGrid
+        schedule={{ weekStart: '2026-09-21', shifts: [closing, prep] } satisfies WeekSchedule}
+        onSelectShift={onSelectShift}
+      />,
+    )
+
+    await user.click(within(day('Fri, Sep 25')).getByRole('button'))
+
+    expect(onSelectShift).toHaveBeenCalledWith(prep)
   })
 })
