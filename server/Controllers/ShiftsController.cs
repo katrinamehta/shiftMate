@@ -59,4 +59,21 @@ public class ShiftsController(ShiftService shiftService) : ControllerBase
         }
         return BadRequest(new { errors = result.Errors });
     }
+
+    // A true delete, unlike staff's POST .../deactivate soft delete — see
+    // DeleteShiftAsync's comment.
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var result = await shiftService.DeleteShiftAsync(id);
+        if (result.Succeeded)
+        {
+            return NoContent();
+        }
+        if (result.ShiftNotFound)
+        {
+            return NotFound(new { error = "Shift not found." });
+        }
+        return BadRequest(new { error = "This shift has already started and can't be changed." });
+    }
 }

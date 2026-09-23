@@ -232,6 +232,26 @@ public class ShiftService(AppDbContext db, IOptions<RestaurantOptions> restauran
         return ShiftMutationResult.Success(ToResponse(shift));
     }
 
+    // Hard delete — unlike staff, shifts don't carry a "preserve history" concern
+    // once the shift record itself is gone.
+    public async Task<ShiftActionResult> DeleteShiftAsync(int id)
+    {
+        var shift = await db.Shifts.SingleOrDefaultAsync(s => s.Id == id);
+        if (shift is null)
+        {
+            return ShiftActionResult.NotFound();
+        }
+        if (shift.StartTime <= DateTime.UtcNow)
+        {
+            return ShiftActionResult.AlreadyStarted();
+        }
+
+        db.Shifts.Remove(shift);
+        await db.SaveChangesAsync();
+
+        return ShiftActionResult.Success();
+    }
+
     private ShiftResponse ToResponse(Shift shift)
     {
         var start = TimeZoneInfo.ConvertTimeFromUtc(shift.StartTime, timeZone);
