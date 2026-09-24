@@ -30,9 +30,8 @@ dotnet run                          # run locally (http://localhost:5068)
 dotnet build                        # build
 dotnet ef migrations add <Name>     # add an EF Core migration (once models exist)
 dotnet ef database update           # apply migrations
+dotnet test server.Tests            # run server unit tests (xUnit; needs db-test running, see docker-compose.yml)
 ```
-
-No test project exists yet. When one is added, run a single test with `dotnet test --filter "FullyQualifiedName~TestName"`.
 
 ### End-to-end tests (`/e2e` — Playwright)
 

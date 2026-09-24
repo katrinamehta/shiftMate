@@ -1,6 +1,6 @@
 # .NET
-server/bin/
-server/obj/
+**/bin/
+**/obj/
 
 # Node
 client/node_modules/

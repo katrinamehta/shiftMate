@@ -178,3 +178,8 @@ if (builder.Configuration.GetValue<bool>("SeedDemoData"))
 }
 
 app.Run();
+
+// Exposes the top-level statements' generated Program class to
+// Microsoft.AspNetCore.Mvc.Testing's WebApplicationFactory<Program> in
+// server.Tests, which otherwise has no accessible type to reference.
+public partial class Program;

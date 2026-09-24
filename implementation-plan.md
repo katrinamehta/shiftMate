@@ -32,36 +32,47 @@ A staff scheduling system for a single restaurant location, built with a React +
 ## Phase 4: Staff Management
 
 - [x] Hide Admin-only routes from Employees on the client (no Admin-only routes exist yet, so this was deferred from Phase 3)
-- [ ] Implement endpoints to list staff (search by name, filter by role), create, edit, and deactivate
+- [x] Implement endpoints to list staff, create, edit, and deactivate — list (`GET /api/staff?role=`, active staff only; `role` narrows to staff of that job title, used by the shift form's assignee picker), create, edit (`PUT /api/staff/{id}`, optional password change) and deactivate (`POST /api/staff/{id}/deactivate`, a soft delete; refuses the Admin account)
 - [x] Creating a staff member also creates their linked login account
-- [ ] Deactivating a staff member disables their login, unassigns their future shifts, excludes them from assignment options, and preserves their past shift assignments
-- [ ] Build the Staff List page with search and role filter
-- [ ] Build the Add/Edit Staff form and a "Deactivate" action (never "Delete")
+- [x] Deactivating a staff member disables their login, unassigns their future shifts, and preserves their past shift assignments; deactivated staff are hidden from every staff endpoint — and excluded from assignment options, since the shift form's assignee picker uses the active-only `GET /api/staff` and the server rejects inactive assignees
+- [x] Deactivation also bumps the Identity `SecurityStamp` (`UserManager.UpdateSecurityStampAsync`) in the same transaction, so an already-issued cookie is rejected instead of staying valid until it expires (security review finding #5) — enforced on every request by `ActiveSessionValidator`, which also checks `Staff.IsActive`; the 30s `ValidationInterval` now only governs role-claim refreshes
+- [x] Build the Staff List page
+- [x] Build the Add/Edit Staff form and a "Deactivate" action (never "Delete") — `StaffForm` in a `Modal` and a reusable `ActionDialog` alert dialog (confirm/delete variants), opened from the Staff page header and each row's edit/deactivate buttons (no deactivate button on the Admin row)
+- [x] Every Admin-only page added here must be backed by a server-side Admin-gated endpoint — the client's `RequireRole`/nav-hiding checks are cosmetic only and must never be the sole enforcement (security review finding #8) — the only Admin page (`/users`) is served entirely by `StaffController`, which is gated at class level with `[Authorize(Roles = nameof(Role.Admin))]`, so every staff endpoint returns 403 to Employees; covered by `e2e/tests/authorization-api.spec.ts` (including a forged Admin role in sessionStorage and the Manager job title)
+- [x] Add a 401 interceptor to the client's `apiFetch` that clears the cached user from sessionStorage and redirects to `/login` on a revoked/expired session (security review finding #8) — `setUnauthorizedHandler` in `api/client.ts`, plus a background `/me` check on load in `AuthProvider` so pages with no API calls also notice a revoked session
 
 ## Phase 5: Shift Scheduling and Assignment
 
-- [ ] Implement an endpoint to list a week's shifts, filterable by staff member, staff role, and assignment status
-- [ ] Implement create, edit, and delete for shifts, rejecting shifts created in the past
-- [ ] Implement assign/unassign, enforcing on the server that the staff member's role matches the shift and that they have no overlapping shift
-- [ ] Build the Weekly Schedule page with week navigation and the filter controls
-- [ ] Build the Create/Edit Shift form and assignment UI, displaying validation errors returned by the server
+- [x] Implement an endpoint to list a week's shifts — `GET /api/shifts?weekStart=` (`ShiftsController`/`ShiftService`, Admin-only) returns the Monday-start week in restaurant time, with dates/times already converted to `RestaurantOptions.TimeZoneId`
+- [ ] Implement create, edit, and delete for shifts, rejecting shifts created in the past — *in progress:* create done (`POST /api/shifts`, restaurant-local `date`/`startTime`/`endTime`, an end before the start runs past midnight, DST-gap times rejected); edit and delete still to do
+- [ ] Implement assign/unassign, enforcing on the server that the staff member's role matches the shift and that they have no overlapping shift — and that they're active (deactivated staff must not be offered or accepted as assignees) — *in progress:* enforced when a shift is created with an `assignedStaffId` (role match, active, no overlap → 409; the staff row is locked `FOR UPDATE` so concurrent creates can't double-book); standalone assign/unassign still to do
+- [x] Build the Weekly Schedule page with week navigation — `/schedule` (`SchedulePage`) with prev/this/next week and a 7-day grid
+- [ ] Build the Create/Edit Shift form and assignment UI, displaying validation errors returned by the server — *in progress:* `ShiftForm` (create) with an assignee picker limited to active staff of the shift's role, showing server 400/409 messages; edit still to do
+- [ ] Keep every mutating shift endpoint strictly JSON-bodied (no HTML-form-postable endpoints); revisit anti-forgery tokens if that ever changes — `SameSite=Lax` alone is a thin CSRF defense (security review finding #7) — so far `ShiftsController` is `[FromBody]`-only (form posts get 415)
 
 ## Phase 6: Employee Schedule
 
-- [ ] Implement an endpoint that returns only the authenticated employee's own shifts
+- [ ] Implement an endpoint that returns only the authenticated employee's own shifts — resolve the staff ID from the authenticated cookie principal, never from a caller-supplied query parameter or route value, to avoid one employee reading another's schedule (BOLA; security review finding, Phase 6 note)
 - [ ] Build the "My Shifts" page for Employees, using the same week-navigation pattern as the admin schedule
-- [ ] Route Employees to "My Shifts" as their landing page, with no staff filter controls
+- [ ] Route Employees to "My Shifts" as their landing page
 
 ## Phase 7: Testing and Responsive UI
 
-- [ ] Add server integration tests for: Admin authorization, Employee data isolation, overlapping-shift prevention, and staff-role/shift-role matching
+- [x] Add server integration tests for: Admin authorization, Employee data isolation, overlapping-shift prevention, and staff-role/shift-role matching — `server.Tests` (xUnit), see `CLAUDE.md`
 - [ ] Add focused frontend tests for key components and flows
 - [ ] Make the Staff List, Weekly Schedule, and forms responsive across mobile and desktop
-- [ ] Add server integration tests for Admin authorization, Employee data isolation, staff deactivation, overlapping-shift prevention, and staff-role/shift-role matching
+- [x] Add server integration tests for Admin authorization, Employee data isolation, staff deactivation, overlapping-shift prevention, and staff-role/shift-role matching
+- [ ] Add an integration test covering deactivate → reuse of the old cookie → expect 401, to confirm the Phase 4 `SecurityStamp` fix actually invalidates the session (security review finding #5)
 
 ## Phase 8: Docker and Deployment
 
 - [ ] Optimize the `server` and `client` Dockerfiles for production
 - [ ] Configure production environment variables and deployment settings
+- [ ] Set `AllowedHosts` to the real production host instead of `"*"` (security review finding #9)
+- [ ] Add `.gitignore` patterns for secrets (`.env*`, `appsettings.*.local.json`) and source the production connection string from user-secrets/environment variables rather than a committed file (security review finding #9)
+- [ ] Add `app.UseHttpsRedirection()` and forwarded-headers configuration (`UseForwardedHeaders`) once real TLS termination/reverse-proxy config exists — deferred from the cookie `SecurePolicy`/`UseHsts` fix because enabling it without a proxy or `ASPNETCORE_HTTPS_PORT` config would break the app (security review finding #3/#4)
+- [ ] Bump `AspNetCore.HealthChecks.NpgSql` off its current 9.0.0 pin to a version matching the .NET 10 / Npgsql 10 stack (security review finding #9)
+- [ ] Revisit `isPersistent: true` on login (`AuthService.LoginAsync`) — a shared front-of-house terminal is a poor fit for a session that survives browser close; consider `isPersistent: false` or a "remember me" flag (security review finding #9)
+- [ ] Consider mitigating the login timing side-channel where a missing email short-circuits before the password hash check (`AuthService.LoginAsync`) — low priority since staff emails aren't secret, but a user-enumeration oracle (security review finding #9)
 - [ ] Document both Docker and independent frontend startup commands
 - [ ] Run the final application walkthrough in the Dockerized environment
