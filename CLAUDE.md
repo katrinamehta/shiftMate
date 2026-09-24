@@ -29,7 +29,7 @@ npm run test:ui    # browser dashboard for writing/debugging tests (port 5175; o
 dotnet run                          # run locally (http://localhost:5068)
 dotnet build                        # build
 dotnet ef migrations add <Name>     # add an EF Core migration (once models exist)
-dotnet ef database update           # apply migrations
+dotnet ef database update           # apply migrations manually if needed — Program.cs also auto-applies pending migrations on startup
 dotnet test server.Tests            # run server unit tests (xUnit; needs db-test running, see docker-compose.yml)
 ```
 

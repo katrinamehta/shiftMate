@@ -8,19 +8,22 @@ Staff scheduling system for a single restaurant location. See `project-scope.md`
 docker compose up --build
 ```
 
-This starts Postgres, the API (http://localhost:8080), and the client (http://localhost:5173) with demo data seeded automatically.
+This starts Postgres, the API (http://localhost:8080), and the client (http://localhost:5173). On startup the server applies any pending EF Core migrations automatically (`db.Database.MigrateAsync()` in `Program.cs`), so a completely fresh `db` volume works out of the box — no manual `dotnet ef database update` step needed — then seeds demo data.
 
 The client and server can also be run independently — see `CLAUDE.md` for those commands.
 
 ## Demo credentials
 
-Docker Compose enables `SeedDemoData` for local evaluation, so a demo Admin account is created automatically on startup:
+Docker Compose enables `SeedDemoData` for local evaluation, so a demo Admin and Employee account are created automatically on startup:
 
-| Email | Password |
-| --- | --- |
-| `manager@shiftmate.com` | `Admin123!` |
+| Email | Password | Access role | Job role |
+| --- | --- | --- | --- |
+| `manager@shiftmate.com` | `Admin123!` | Admin | Manager |
+| `employee@shiftmate.com` | `Employee123!` | Employee | Server |
 
-This setting is disabled outside local/evaluation environments — a deployed Production instance will not seed this account unless `SeedDemoData` is explicitly set.
+This setting is disabled outside local/evaluation environments — a deployed Production instance will not seed these accounts unless `SeedDemoData` is explicitly set.
+
+The seed also creates one shift for Jordan Lee (Server, 5:00 PM–10:00 PM, one week out from whenever the app starts), so the admin schedule and "My Shifts" both have something to show. Seeding is idempotent — restarting on a later day won't create a second demo shift.
 
 ## End-to-end tests (Playwright)
 

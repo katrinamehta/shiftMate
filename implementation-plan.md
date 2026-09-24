@@ -44,25 +44,24 @@ A staff scheduling system for a single restaurant location, built with a React +
 ## Phase 5: Shift Scheduling and Assignment
 
 - [x] Implement an endpoint to list a week's shifts — `GET /api/shifts?weekStart=` (`ShiftsController`/`ShiftService`, Admin-only) returns the Monday-start week in restaurant time, with dates/times already converted to `RestaurantOptions.TimeZoneId`
-- [ ] Implement create, edit, and delete for shifts, rejecting shifts created in the past — *in progress:* create done (`POST /api/shifts`, restaurant-local `date`/`startTime`/`endTime`, an end before the start runs past midnight, DST-gap times rejected); edit and delete still to do
-- [ ] Implement assign/unassign, enforcing on the server that the staff member's role matches the shift and that they have no overlapping shift — and that they're active (deactivated staff must not be offered or accepted as assignees) — *in progress:* enforced when a shift is created with an `assignedStaffId` (role match, active, no overlap → 409; the staff row is locked `FOR UPDATE` so concurrent creates can't double-book); standalone assign/unassign still to do
+- [x] Implement create, edit, and delete for shifts, rejecting shifts created in the past — `POST`/`PUT`/`DELETE /api/shifts` (`ShiftsController`), restaurant-local `date`/`startTime`/`endTime`, an end before the start runs past midnight, DST-gap times rejected, `ShiftAlreadyStarted` guarded on edit/delete
+- [x] Implement assign/unassign, enforcing on the server that the staff member's role matches the shift and that they have no overlapping shift — and that they're active (deactivated staff must not be offered or accepted as assignees) — enforced on create (role match, active, no overlap → 409, staff row locked `FOR UPDATE`) and on the standalone assign/unassign endpoints (`ShiftsController`)
 - [x] Build the Weekly Schedule page with week navigation — `/schedule` (`SchedulePage`) with prev/this/next week and a 7-day grid
-- [ ] Build the Create/Edit Shift form and assignment UI, displaying validation errors returned by the server — *in progress:* `ShiftForm` (create) with an assignee picker limited to active staff of the shift's role, showing server 400/409 messages; edit still to do
+- [x] Build the Create/Edit Shift form and assignment UI, displaying validation errors returned by the server — `ShiftForm` with an assignee picker limited to active staff of the shift's role, showing server 400/409 messages; edit mode implemented alongside create
 - [ ] Keep every mutating shift endpoint strictly JSON-bodied (no HTML-form-postable endpoints); revisit anti-forgery tokens if that ever changes — `SameSite=Lax` alone is a thin CSRF defense (security review finding #7) — so far `ShiftsController` is `[FromBody]`-only (form posts get 415)
 
 ## Phase 6: Employee Schedule
 
-- [ ] Implement an endpoint that returns only the authenticated employee's own shifts — resolve the staff ID from the authenticated cookie principal, never from a caller-supplied query parameter or route value, to avoid one employee reading another's schedule (BOLA; security review finding, Phase 6 note)
-- [ ] Build the "My Shifts" page for Employees, using the same week-navigation pattern as the admin schedule
-- [ ] Route Employees to "My Shifts" as their landing page
+- [x] Implement an endpoint that returns only the authenticated employee's own shifts — resolve the staff ID from the authenticated cookie principal, never from a caller-supplied query parameter or route value, to avoid one employee reading another's schedule (BOLA; security review finding, Phase 6 note) — `MyShiftsController`, staff ID resolved via `userManager.GetUserAsync(User)`
+- [x] Build the "My Shifts" page for Employees, using the same week-navigation pattern as the admin schedule — `MyShiftsPage`, covered by `e2e/tests/shifts-mine-api.spec.ts` and `my-shifts-ui.spec.ts`
+- [x] Route Employees to "My Shifts" as their landing page — `router.tsx` gates `/my-shifts` behind `RequireRole role="Employee"`; `LandingRedirect` sends non-Admins there
 
 ## Phase 7: Testing and Responsive UI
 
-- [x] Add server integration tests for: Admin authorization, Employee data isolation, overlapping-shift prevention, and staff-role/shift-role matching — `server.Tests` (xUnit), see `CLAUDE.md`
-- [ ] Add focused frontend tests for key components and flows
-- [ ] Make the Staff List, Weekly Schedule, and forms responsive across mobile and desktop
-- [x] Add server integration tests for Admin authorization, Employee data isolation, staff deactivation, overlapping-shift prevention, and staff-role/shift-role matching
-- [ ] Add an integration test covering deactivate → reuse of the old cookie → expect 401, to confirm the Phase 4 `SecurityStamp` fix actually invalidates the session (security review finding #5)
+- [x] Add server integration tests for: Admin authorization, Employee data isolation, staff deactivation, overlapping-shift prevention, and staff-role/shift-role matching — `server.Tests` (xUnit), see `CLAUDE.md`
+- [x] Add focused frontend tests for key components and flows — vitest component tests (`*.test.tsx`/`*.test.ts`) covering Modal, ActionDialog, WeekNav, ShiftCard, WeekGrid, StaffForm, StaffTable, UsersPage, ShiftForm, AuthProvider, LandingRedirect, `api/client`, etc.
+- [x] Make the Staff List, Weekly Schedule, and forms responsive across mobile and desktop — `@media` queries across UsersPage, MyShiftsPage, SchedulePage, StaffTable, StaffForm, WeekGrid, PageHeader, Modal, ActionDialog, NavBar, ShiftForm, `index.css`
+- [x] Add an integration test covering deactivate → reuse of the old cookie → expect 401, to confirm the Phase 4 `SecurityStamp` fix actually invalidates the session (security review finding #5) — `e2e/tests/session-revocation.spec.ts`, via `bumpSecurityStamp` asserting `probeMe` flips 200→401
 
 ## Phase 8: Docker and Deployment
 

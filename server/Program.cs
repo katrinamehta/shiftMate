@@ -171,10 +171,15 @@ app.MapControllers();
 
 app.MapHealthChecks("/health");
 
-if (builder.Configuration.GetValue<bool>("SeedDemoData"))
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
-    await SeedData.SeedAsync(scope.ServiceProvider);
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+
+    if (builder.Configuration.GetValue<bool>("SeedDemoData"))
+    {
+        await SeedData.SeedAsync(scope.ServiceProvider);
+    }
 }
 
 app.Run();
