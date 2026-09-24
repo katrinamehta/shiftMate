@@ -15,7 +15,24 @@ docker compose up --build
 
 This starts Postgres, the API (http://localhost:8080), and the client (http://localhost:5173). On startup the server applies any pending EF Core migrations automatically (`db.Database.MigrateAsync()` in `Program.cs`), so a completely fresh `db` volume works out of the box — no manual `dotnet ef database update` step needed — then seeds demo data.
 
-The client and server can also be run independently — see `CLAUDE.md` for those commands.
+## To stop the application:
+```
+docker compose down
+```
+### Running without Docker
+
+The client and server can also be run independently, with only Postgres in Docker:
+
+```
+docker compose up -d db          # Postgres on localhost:5433
+
+cd server
+dotnet run                       # API on http://localhost:5068 (migrates and seeds demo data)
+
+cd client                        # in a second terminal
+npm install
+npm run dev                      # client on http://localhost:5173
+```
 
 ## Demo credentials
 
@@ -30,13 +47,14 @@ This setting is disabled outside local/evaluation environments — a deployed Pr
 
 The seed also creates one shift for Jordan Lee (Server, 5:00 PM–10:00 PM, one week out from whenever the app starts), so the admin schedule and "My Shifts" both have something to show. Seeding is idempotent — restarting on a later day won't create a second demo shift.
 
-## Unit and component tests
+Navigate to the next week in the schedule to view the seeded demo shift.
+
+## Backend and component tests
 
 ```
 # Server (xUnit) — needs the test database running
-docker compose up db-test
-cd server
-dotnet test server.Tests
+docker compose up -d db-test
+dotnet test server.Tests/ShiftMate.Server.Tests.csproj
 
 # Client (Vitest + React Testing Library)
 cd client
@@ -49,7 +67,7 @@ npm test
 E2E tests run against a dedicated `shiftmate_test` database so they never touch dev data.
 
 ```
-docker compose up db-test        # start the isolated test Postgres (port 5434)
+docker compose up -d db-test     # start the isolated test Postgres (port 5434)
 cd e2e
 npm install
 npx playwright install
@@ -66,7 +84,7 @@ A React + TypeScript client talks to an ASP.NET Core Web API backed by PostgreSQ
 
 - **Single location, single timezone.** No multi-restaurant support; all schedule dates use one configured timezone.
 - **One staff member per shift.** Needing two servers for the same slot means creating two shifts. This kept the data model and assignment rules simple.
-- **No search or filtering in the UI.** Staff search and schedule filters from the original scope were cut as not required for v1.
+- **No search or filtering in the UI.** Staff search and schedule filters from the initial planned scope were removed because they were not required for the assignment.
 - **No self-service accounts.** There is no public registration or password reset; Admins create accounts and set passwords through the staff workflow.
 - **Deactivation is one-way.** There is no reactivate action, and Admin accounts cannot be deactivated.
 - **Minimal shift lifecycle.** Only Assigned / Unassigned — no call-outs, cancellations, shift swaps, availability, or notifications. Unneeded shifts are deleted outright.
@@ -101,6 +119,7 @@ I began by creating `project-scope.md` to define the problem, requirements, assu
 * “Move the authentication business logic out of the controller and into a service layer.”
 * “Using the frontend-design skill, build the login page. When the user logs in, redirect them to the home page, and show the user’s name in the nav bar along with a sign out button.”
 * “Build the staff list feature across the frontend and backend. It should be accessible by Admins only.”
+* “Use React Hook Form with Zod for form state and client-side validation.”
 * “Write component tests for the staff list using React Testing Library.”
 * “Set up Playwright with a separate test database so automated tests do not modify development data.”
 * “Review the codebase for security vulnerabilities.” (via the `security-reviewer` agent)
