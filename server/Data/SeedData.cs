@@ -5,6 +5,7 @@ using ShiftMate.Server.Models;
 using ShiftMate.Server.Models.Auth;
 using ShiftMate.Server.Models.Enums;
 using ShiftMate.Server.Options;
+using ShiftMate.Server.Services;
 
 namespace ShiftMate.Server.Data;
 
@@ -37,7 +38,7 @@ public static class SeedData
             password: AdminPassword,
             authRole: Role.Admin,
             staffRole: StaffRole.Manager,
-            phoneNumber: "555-000-0000");
+            phoneNumber: "+14165550100");
 
         var employeeStaff = await EnsureStaffAsync(
             userManager,
@@ -47,7 +48,7 @@ public static class SeedData
             password: EmployeePassword,
             authRole: Role.Employee,
             staffRole: StaffRole.Server,
-            phoneNumber: "555-000-0001");
+            phoneNumber: "+14165550101");
 
         var restaurantOptions = services.GetRequiredService<IOptions<RestaurantOptions>>();
         await EnsureDemoShiftAsync(db, employeeStaff, restaurantOptions.Value);
@@ -138,6 +139,12 @@ public static class SeedData
                 IdentityUserId = user.Id
             };
             db.Staff.Add(staff);
+            await db.SaveChangesAsync();
+        }
+        else if (!PhoneNumberNormalizer.TryNormalize(staff.PhoneNumber, out _))
+        {
+            // Repairs rows seeded with an invalid number, which the edit form can't re-save.
+            staff.PhoneNumber = phoneNumber;
             await db.SaveChangesAsync();
         }
 
